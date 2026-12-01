@@ -18,32 +18,32 @@ jobs:
   trivy-and-sbom:
     name: Trivy Vulnerability Scan & Artifact SBOM
     runs-on: ubuntu-latest
+    outputs:
+      fs_scan_state: ${{ steps.security_summary.outputs.fs_scan_state }}
+      image_scan_state: ${{ steps.security_summary.outputs.image_scan_state }}
     steps:
-      - name: Checkout repository
+      - id: checkout
+        name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Set up Node.js & Build Frontend Artifact
+      - id: setup_node
+        name: Set up Node.js & Build Frontend Artifact
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: "npm"
           cache-dependency-path: "frontend/package-lock.json"
 
-      - name: Build Frontend Production Bundle
+      - id: build_frontend
+        name: Build Frontend Production Bundle
         working-directory: frontend
         run: |
           npm ci
           npm run build
 
-      - name: Build Production Backend Docker Image
-        run: |
-          IMAGE_TAG="rivinityads-backend:${{ github.sha }}"
-          docker build -f backend/deployment/docker/Dockerfile -t "$IMAGE_TAG" backend
-          IMAGE_ID=$(docker images -q "$IMAGE_TAG")
-          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
-          echo "IMAGE_ID=$IMAGE_ID" >> "$GITHUB_ENV"
-
-      - name: Trivy Filesystem Vulnerability & Misconfiguration Scan
+      - id: trivy_fs_scan
+        name: Trivy Filesystem Vulnerability & Misconfiguration Scan
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
@@ -53,7 +53,9 @@ jobs:
           output: 'trivy-fs.sarif'
           ignore-unfixed: false
 
-      - name: Trivy Filesystem Summary Table (Transparent Reporting)
+      - id: trivy_fs_summary
+        name: Trivy Filesystem Summary Table (Transparent Reporting)
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
@@ -62,7 +64,37 @@ jobs:
           format: 'table'
           exit-code: '0'
 
-      - name: Trivy Backend Container Image Vulnerability Scan
+      - id: trivy_fs_sarif_check
+        name: Verify Trivy Filesystem SARIF Output
+        if: ${{ !cancelled() && (steps.trivy_fs_scan.outcome == 'success' || steps.trivy_fs_scan.outcome == 'failure') }}
+        run: |
+          if [ -s trivy-fs.sarif ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: upload_trivy_fs_sarif
+        name: Upload Trivy Filesystem SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: ${{ !cancelled() && (steps.trivy_fs_scan.outcome == 'success' || steps.trivy_fs_scan.outcome == 'failure') && steps.trivy_fs_sarif_check.outputs.exists == 'true' && hashFiles('trivy-fs.sarif') != '' }}
+        with:
+          sarif_file: 'trivy-fs.sarif'
+          category: 'trivy-fs'
+
+      - id: build_backend_image
+        name: Build Production Backend Docker Image
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' }}
+        run: |
+          IMAGE_TAG="rivinityads-backend:${{ github.sha }}"
+          docker build -f backend/deployment/docker/Dockerfile -t "$IMAGE_TAG" backend
+          IMAGE_ID=$(docker images -q "$IMAGE_TAG")
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+          echo "IMAGE_ID=$IMAGE_ID" >> "$GITHUB_ENV"
+
+      - id: trivy_image_scan
+        name: Trivy Backend Container Image Vulnerability Scan
+        if: ${{ !cancelled() && steps.build_backend_image.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
@@ -72,7 +104,9 @@ jobs:
           output: 'trivy-image.sarif'
           ignore-unfixed: false
 
-      - name: Trivy Backend Image Summary Table (Transparent Reporting)
+      - id: trivy_image_summary
+        name: Trivy Backend Image Summary Table (Transparent Reporting)
+        if: ${{ !cancelled() && steps.build_backend_image.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
@@ -81,35 +115,45 @@ jobs:
           format: 'table'
           exit-code: '0'
 
-      - name: Upload Trivy Filesystem SARIF to GitHub Security
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
-        with:
-          sarif_file: 'trivy-fs.sarif'
-          category: 'trivy-fs'
+      - id: trivy_image_sarif_check
+        name: Verify Trivy Container Image SARIF Output
+        if: ${{ !cancelled() && (steps.trivy_image_scan.outcome == 'success' || steps.trivy_image_scan.outcome == 'failure') }}
+        run: |
+          if [ -s trivy-image.sarif ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Upload Trivy Container Image SARIF to GitHub Security
+      - id: upload_trivy_image_sarif
+        name: Upload Trivy Container Image SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
+        if: ${{ !cancelled() && (steps.trivy_image_scan.outcome == 'success' || steps.trivy_image_scan.outcome == 'failure') && steps.trivy_image_sarif_check.outputs.exists == 'true' && hashFiles('trivy-image.sarif') != '' }}
         with:
           sarif_file: 'trivy-image.sarif'
           category: 'trivy-image'
 
-      - name: Generate Artifact-Tied CycloneDX SBOM (Container Image)
+      - id: sbom_backend_image
+        name: Generate Artifact-Tied CycloneDX SBOM (Container Image)
+        if: ${{ !cancelled() && steps.build_backend_image.outcome == 'success' }}
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: '${{ env.IMAGE_TAG }}'
           format: 'cyclonedx-json'
           output-file: 'sbom-backend-${{ github.sha }}.cyclonedx.json'
 
-      - name: Generate Artifact-Tied CycloneDX SBOM (Frontend & Repo Dependencies)
+      - id: sbom_frontend
+        name: Generate Artifact-Tied CycloneDX SBOM (Frontend & Repo Dependencies)
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' }}
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: './frontend'
           format: 'cyclonedx-json'
           output-file: 'sbom-frontend-${{ github.sha }}.cyclonedx.json'
 
-      - name: Record Image Digest & SBOM Provenance Metadata
+      - id: record_sbom_provenance
+        name: Record Image Digest & SBOM Provenance Metadata
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' && steps.build_backend_image.outcome == 'success' && steps.sbom_frontend.outcome == 'success' && steps.sbom_backend_image.outcome == 'success' }}
         run: |
           mkdir -p artifacts/sbom
           mv "sbom-backend-${{ github.sha }}.cyclonedx.json" artifacts/sbom/
@@ -117,15 +161,57 @@ jobs:
           cat > artifacts/sbom/provenance-${{ github.sha }}.json <<EOF
           {
             "commit_sha": "${{ github.sha }}",
+            "frontend_build_outcome": "${{ steps.build_frontend.outcome }}",
+            "image_build_outcome": "${{ steps.build_backend_image.outcome }}",
             "image_tag": "${{ env.IMAGE_TAG }}",
             "image_id": "${{ env.IMAGE_ID }}",
+            "artifacts_tied": true,
             "generated_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF
 
-      - name: Upload Build-Tied SBOM Artifacts
+      - id: upload_sbom_artifacts
+        name: Upload Build-Tied SBOM Artifacts
+        if: ${{ !cancelled() && steps.build_frontend.outcome == 'success' && steps.build_backend_image.outcome == 'success' && steps.record_sbom_provenance.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cyclonedx-sbom-${{ github.sha }}
           path: artifacts/sbom/
           retention-days: 90
+
+      - id: security_summary
+        name: Emit Security Scan & SBOM Execution Summary
+        if: ${{ !cancelled() }}
+        env:
+          FRONTEND_BUILD_OUTCOME: ${{ steps.build_frontend.outcome }}
+          IMAGE_BUILD_OUTCOME: ${{ steps.build_backend_image.outcome }}
+          FS_SCAN_OUTCOME: ${{ steps.trivy_fs_scan.outcome }}
+          FS_SARIF_EXISTS: ${{ steps.trivy_fs_sarif_check.outputs.exists }}
+          FS_UPLOAD_OUTCOME: ${{ steps.upload_trivy_fs_sarif.outcome }}
+          IMAGE_SCAN_OUTCOME: ${{ steps.trivy_image_scan.outcome }}
+          IMAGE_SARIF_EXISTS: ${{ steps.trivy_image_sarif_check.outputs.exists }}
+          IMAGE_UPLOAD_OUTCOME: ${{ steps.upload_trivy_image_sarif.outcome }}
+          SBOM_UPLOAD_OUTCOME: ${{ steps.upload_sbom_artifacts.outcome }}
+        run: |
+          classify_scan() {
+            case "$1" in
+              success) echo "scan passed" ;;
+              failure) echo "scan failed" ;;
+              *) echo "scan not run" ;;
+            esac
+          }
+          FS_STATE="$(classify_scan "$FS_SCAN_OUTCOME")"
+          IMAGE_STATE="$(classify_scan "$IMAGE_SCAN_OUTCOME")"
+          echo "fs_scan_state=$FS_STATE" >> "$GITHUB_OUTPUT"
+          echo "image_scan_state=$IMAGE_STATE" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Security Scan & Artifact SBOM Summary (${{ github.sha }})"
+            echo ""
+            echo "| Check | Outcome / State | Details |"
+            echo "|---|---|---|"
+            echo "| Frontend Production Build | \`${FRONTEND_BUILD_OUTCOME:-skipped}\` | Prerequisite for FS scan & frontend SBOM |"
+            echo "| Backend Docker Image Build | \`${IMAGE_BUILD_OUTCOME:-skipped}\` | Prerequisite for image scan & image SBOM |"
+            echo "| Trivy Filesystem Scan | **${FS_STATE}** | SARIF exists=\`${FS_SARIF_EXISTS:-false}\`, upload=\`${FS_UPLOAD_OUTCOME:-skipped}\` |"
+            echo "| Trivy Container Image Scan | **${IMAGE_STATE}** | SARIF exists=\`${IMAGE_SARIF_EXISTS:-false}\`, upload=\`${IMAGE_UPLOAD_OUTCOME:-skipped}\` |"
+            echo "| Artifact-Tied CycloneDX SBOM | \`${SBOM_UPLOAD_OUTCOME:-skipped}\` | Artifact \`cyclonedx-sbom-${{ github.sha }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
