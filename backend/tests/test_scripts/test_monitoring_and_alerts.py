@@ -14,8 +14,11 @@ Verifies:
 7. Zero real webhook URLs, tokens, or plaintext passwords are committed in monitoring YAML configs.
 """
 
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import time
 from unittest.mock import AsyncMock, patch
 import pytest
@@ -41,6 +44,7 @@ PROMETHEUS_CFG_PATH = REPO_ROOT / "backend" / "deployment" / "prometheus" / "pro
 ALERT_RULES_PATH = REPO_ROOT / "backend" / "deployment" / "prometheus" / "alert_rules.yml"
 BLACKBOX_CFG_PATH = REPO_ROOT / "backend" / "deployment" / "prometheus" / "blackbox.yml"
 ALERTMANAGER_CFG_PATH = REPO_ROOT / "backend" / "deployment" / "alertmanager" / "alertmanager.yml"
+NGINX_PROD_CONF_PATH = REPO_ROOT / "backend" / "deployment" / "nginx" / "nginx.prod.conf"
 
 EXPORTER_AND_BUILTIN_METRICS = {"up", "pg_up", "redis_up", "probe_success", "time"}
 PROMQL_KEYWORDS_AND_LABELS = {
@@ -278,3 +282,126 @@ async def test_worker_heartbeats_conversion_and_ledger_metrics_emitted():
     record_ledger_discrepancy(2)
     after_ledger = LEDGER_UNBALANCED_TRANSACTIONS_TOTAL._value.get()
     assert after_ledger == before_ledger + 2
+
+
+def _resolve_posix_sh_and_env() -> tuple[str, dict[str, str]]:
+    """Locate a POSIX sh binary with awk on Linux CI or Windows Git Bash."""
+    env = os.environ.copy()
+    sh_bin = shutil.which("sh")
+    awk_bin = shutil.which("awk")
+    if not (sh_bin and awk_bin):
+        git_usr_bin = Path(r"C:\Program Files\Git\usr\bin")
+        if (git_usr_bin / "sh.exe").exists() and (git_usr_bin / "awk.exe").exists():
+            sh_bin = str(git_usr_bin / "sh.exe")
+            env["PATH"] = f"{git_usr_bin};{env.get('PATH', '')}"
+    assert sh_bin, "POSIX sh with awk is required to verify Alertmanager entrypoint script"
+    return sh_bin, env
+
+
+def test_nginx_prod_denies_public_metrics_before_catchall_proxy():
+    """Verify nginx.prod.conf blocks /metrics and /metrics/ before catch-all proxy while preserving health probes."""
+    nginx_conf = NGINX_PROD_CONF_PATH.read_text(encoding="utf-8")
+
+    metrics_exact = re.search(r"location\s*=\s*/metrics\s*\{([^}]*)\}", nginx_conf, flags=re.DOTALL)
+    metrics_prefix = re.search(r"location\s*\^~\s*/metrics/\s*\{([^}]*)\}", nginx_conf, flags=re.DOTALL)
+    assert metrics_exact is not None, "nginx.prod.conf must define `location = /metrics`"
+    assert metrics_prefix is not None, "nginx.prod.conf must define `location ^~ /metrics/`"
+
+    for name, block in (("location = /metrics", metrics_exact), ("location ^~ /metrics/", metrics_prefix)):
+        body = block.group(1)
+        assert "deny all;" in body, f"{name} must include `deny all;`"
+        assert "return 403;" in body, f"{name} must return 403"
+        assert "proxy_pass" not in body, f"{name} must never proxy /metrics externally"
+
+    catchall = re.search(r"location\s+/\s*\{\s*proxy_pass\s+http://ad_servers;", nginx_conf, flags=re.DOTALL)
+    assert catchall is not None, "Expected catch-all `location /` proxy in nginx.prod.conf"
+    assert metrics_exact.start() < catchall.start()
+    assert metrics_prefix.start() < catchall.start()
+
+    # Ensure health probes remain routable
+    for probe_path in ("/health", "/health/ready", "/ping"):
+        probe_block = re.search(
+            rf"location\s*=\s*{re.escape(probe_path)}\s*\{{([^}}]*)\}}",
+            nginx_conf,
+            flags=re.DOTALL,
+        )
+        assert probe_block is not None, f"Missing {probe_path} location in nginx.prod.conf"
+        assert f"proxy_pass http://ad_servers{probe_path};" in probe_block.group(1)
+
+
+def test_compose_prod_monitoring_fail_closed_and_no_public_ports():
+    """Verify docker-compose.prod.yml monitoring services fail closed on webhook env vars and expose no host ports."""
+    compose_data = yaml.safe_load(PROD_COMPOSE_PATH.read_text(encoding="utf-8"))
+    services = compose_data["services"]
+
+    for svc_name in ("prometheus", "alertmanager", "redis-exporter", "postgres-exporter", "blackbox-exporter", "grafana"):
+        assert "ports" not in services[svc_name], f"Monitoring service '{svc_name}' must not publish host ports"
+
+    am_svc = services["alertmanager"]
+    am_env = "\n".join(str(x) for x in am_svc.get("environment", []))
+    assert "ALERTMANAGER_CRITICAL_WEBHOOK_URL=${ALERTMANAGER_CRITICAL_WEBHOOK_URL:?" in am_env
+    assert "ALERTMANAGER_WARNING_WEBHOOK_URL=${ALERTMANAGER_WARNING_WEBHOOK_URL:?" in am_env
+    assert ":-http://alertmanager-webhook.invalid" not in am_env
+
+    raw_script = am_svc["entrypoint"][2]
+    assert "sed " not in raw_script, "Alertmanager entrypoint must not use sed (unsafe for &/|/\\ in URLs)"
+    assert "sub(" not in raw_script and "gsub(" not in raw_script, "Must use literal slicing, not awk sub/gsub"
+    assert "amtool check-config /tmp/alertmanager.yml" in raw_script
+
+
+def test_alertmanager_entrypoint_literal_substitution_and_fail_closed_validation(tmp_path: Path):
+    """Execute the extracted Alertmanager sh/awk entrypoint logic against tricky valid & invalid URLs."""
+    compose_data = yaml.safe_load(PROD_COMPOSE_PATH.read_text(encoding="utf-8"))
+    raw_script = compose_data["services"]["alertmanager"]["entrypoint"][2]
+    unescaped_script = raw_script.replace("$$", "$")
+
+    # Extract pre-amtool rendering/validation section from the actual Compose entrypoint
+    assert "if [ -x /bin/amtool ]" in unescaped_script
+    render_script = unescaped_script.split("if [ -x /bin/amtool ]")[0]
+
+    out_cfg = tmp_path / "alertmanager.yml"
+    render_script = render_script.replace(
+        "/etc/alertmanager/alertmanager.yml", ALERTMANAGER_CFG_PATH.as_posix()
+    ).replace("/tmp/alertmanager.yml", out_cfg.as_posix())
+
+    sh_bin, base_env = _resolve_posix_sh_and_env()
+
+    # 1. Valid tricky URLs containing &, ?, =, |, \, %20, / must be preserved verbatim
+    tricky_critical = r"https://hooks.example.com/services/T00/B00/abc?foo=1&bar=2&baz=3|pipe\slash%20end"
+    tricky_warning = "https://ops.example.com:8443/webhook?token=a&b=c%20d#ops"
+    env_ok = base_env.copy()
+    env_ok["ALERTMANAGER_CRITICAL_WEBHOOK_URL"] = tricky_critical
+    env_ok["ALERTMANAGER_WARNING_WEBHOOK_URL"] = tricky_warning
+
+    proc_ok = subprocess.run([sh_bin, "-c", render_script], env=env_ok, capture_output=True, text=True)
+    assert proc_ok.returncode == 0, f"Valid tricky URLs failed: {proc_ok.stderr}"
+
+    rendered = yaml.safe_load(out_cfg.read_text(encoding="utf-8"))
+    receivers = {r["name"]: r["webhook_configs"][0]["url"] for r in rendered["receivers"]}
+    assert receivers["critical-pager"] == tricky_critical
+    assert receivers["warning-webhook"] == tricky_warning
+
+    # 2. Invalid/placeholder/injection URLs must fail closed without leaking the URL value
+    invalid_cases = [
+        "",
+        "ftp://hooks.example.com/alert",
+        "http://alertmanager-webhook.invalid/critical",
+        "https://hooks.INVALID:8443/notify",
+        "https://hooks.example.com/with space",
+        "https://hooks.example.com/a\nurl: evil",
+        "https://hooks.example.com/a'b",
+        'https://hooks.example.com/a"b',
+        "https:///missing-host",
+    ]
+    for bad_url in invalid_cases:
+        for var_name in ("ALERTMANAGER_CRITICAL_WEBHOOK_URL", "ALERTMANAGER_WARNING_WEBHOOK_URL"):
+            env_bad = env_ok.copy()
+            env_bad[var_name] = bad_url
+            proc_bad = subprocess.run([sh_bin, "-c", render_script], env=env_bad, capture_output=True, text=True)
+            assert proc_bad.returncode != 0, f"Expected failure for {var_name}={bad_url!r}"
+            assert var_name in proc_bad.stderr, f"Expected {var_name} named in error: {proc_bad.stderr!r}"
+            if bad_url:
+                assert bad_url not in proc_bad.stdout and bad_url not in proc_bad.stderr, (
+                    f"Sensitive URL value leaked in output for {var_name}"
+                )
+
