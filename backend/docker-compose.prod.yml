@@ -298,8 +298,8 @@ services:
   alertmanager:
     image: prom/alertmanager:v0.27.0
     environment:
-      - ALERTMANAGER_CRITICAL_WEBHOOK_URL=${ALERTMANAGER_CRITICAL_WEBHOOK_URL:-http://alertmanager-webhook.invalid/critical}
-      - ALERTMANAGER_WARNING_WEBHOOK_URL=${ALERTMANAGER_WARNING_WEBHOOK_URL:-http://alertmanager-webhook.invalid/warning}
+      - ALERTMANAGER_CRITICAL_WEBHOOK_URL=${ALERTMANAGER_CRITICAL_WEBHOOK_URL:?ALERTMANAGER_CRITICAL_WEBHOOK_URL must be set}
+      - ALERTMANAGER_WARNING_WEBHOOK_URL=${ALERTMANAGER_WARNING_WEBHOOK_URL:?ALERTMANAGER_WARNING_WEBHOOK_URL must be set}
     volumes:
       - ./deployment/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager_prod_data:/alertmanager
@@ -307,9 +307,86 @@ services:
       - /bin/sh
       - -c
       - |
-        sed -e "s|http://alertmanager-webhook.invalid/critical|$${ALERTMANAGER_CRITICAL_WEBHOOK_URL}|g" \
-            -e "s|http://alertmanager-webhook.invalid/warning|$${ALERTMANAGER_WARNING_WEBHOOK_URL}|g" \
-            /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml && \
+        set -eu
+        awk '
+          function fail_var(name, reason) {
+            printf("ERROR: %s %s\n", name, reason) > "/dev/stderr"
+            validation_failed = 1
+            exit 1
+          }
+          function validate_url(name, val,    i, rest, host, slpos, qpos, hpos, atpos, brpos, colpos) {
+            if (length(val) == 0) fail_var(name, "must be set and non-empty")
+            if (val !~ /^https?:\/\//) fail_var(name, "must start with http:// or https://")
+            for (i = 1; i <= 32; i++) {
+              if (index(val, sprintf("%c", i)) > 0) fail_var(name, "must not contain whitespace or control characters")
+            }
+            if (index(val, sprintf("%c", 127)) > 0) fail_var(name, "must not contain control characters")
+            if (index(val, sprintf("%c", 39)) > 0 || index(val, sprintf("%c", 34)) > 0) {
+              fail_var(name, "must not contain quote characters")
+            }
+            rest = (substr(val, 1, 8) == "https://") ? substr(val, 9) : substr(val, 8)
+            host = rest
+            slpos = index(host, "/")
+            if (slpos > 0) host = substr(host, 1, slpos - 1)
+            qpos = index(host, "?")
+            if (qpos > 0) host = substr(host, 1, qpos - 1)
+            hpos = index(host, "#")
+            if (hpos > 0) host = substr(host, 1, hpos - 1)
+            atpos = index(host, "@")
+            if (atpos > 0) host = substr(host, atpos + 1)
+            if (substr(host, 1, 1) == "[") {
+              brpos = index(host, "]")
+              if (brpos == 0) fail_var(name, "has malformed IPv6 host")
+              host = substr(host, 1, brpos)
+            } else {
+              colpos = index(host, ":")
+              if (colpos > 0) host = substr(host, 1, colpos - 1)
+            }
+            host = tolower(host)
+            if (length(host) == 0) fail_var(name, "must include a valid hostname")
+            if (host == "invalid" || host ~ /\.invalid$$/) fail_var(name, "must not target a .invalid placeholder host")
+          }
+          function replace_all(s, old, new,    pos, out, olen) {
+            olen = length(old)
+            out = ""
+            while ((pos = index(s, old)) > 0) {
+              out = out substr(s, 1, pos - 1) new
+              s = substr(s, pos + olen)
+              replaced[old]++
+            }
+            return out s
+          }
+          BEGIN {
+            validation_failed = 0
+            crit_ph = "http://alertmanager-webhook.invalid/critical"
+            warn_ph = "http://alertmanager-webhook.invalid/warning"
+            crit = ENVIRON["ALERTMANAGER_CRITICAL_WEBHOOK_URL"]
+            warn = ENVIRON["ALERTMANAGER_WARNING_WEBHOOK_URL"]
+            validate_url("ALERTMANAGER_CRITICAL_WEBHOOK_URL", crit)
+            validate_url("ALERTMANAGER_WARNING_WEBHOOK_URL", warn)
+          }
+          {
+            line = $$0
+            line = replace_all(line, crit_ph, crit)
+            line = replace_all(line, warn_ph, warn)
+            print line
+          }
+          END {
+            if (validation_failed) exit 1
+            if (replaced[crit_ph] < 1 || replaced[warn_ph] < 1) {
+              print "ERROR: Alertmanager placeholder webhook URLs not found in template" > "/dev/stderr"
+              exit 1
+            }
+          }
+        ' /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml
+        if [ -x /bin/amtool ]; then
+          /bin/amtool check-config /tmp/alertmanager.yml >/dev/null
+        elif command -v amtool >/dev/null 2>&1; then
+          amtool check-config /tmp/alertmanager.yml >/dev/null
+        else
+          echo "ERROR: amtool binary not found for Alertmanager config validation" >&2
+          exit 1
+        fi
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager --web.listen-address=:9093
     restart: unless-stopped
     networks:
