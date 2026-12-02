@@ -9,11 +9,15 @@ Verifies:
 5. `backend/docker-compose.prod.yml` and `backend/deployment/nginx/nginx.prod.conf` agree on TLS certificate paths and ACME webroot mount paths, and `README.md` + Runbook 01 document pre-startup TLS bootstrap.
 """
 
+import asyncio
+import json
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import httpx
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -224,3 +228,159 @@ def test_compose_and_nginx_tls_mounts_and_bootstrap_docs_consistent():
     assert "/etc/nginx/certs/privkey.pem" in runbook_01_text
     assert "nginx -s reload" in runbook_01_text
     assert "certbot renew" in runbook_01_text
+
+
+def test_staging_soak_guardrail_rejects_prod_and_allows_staging(tmp_path: Path, monkeypatch):
+    """Verify staging_soak_test.py enforces fail-closed production guardrails and clean --dry-run."""
+    from scripts.staging_soak_test import check_production_guardrail, main as soak_main
+
+    for prod_url in ("https://api.bharattech.com", "https://prod.example.com", "https://ads.rivinityads.com"):
+        with pytest.raises(PermissionError):
+            check_production_guardrail(prod_url)
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    with pytest.raises(PermissionError):
+        check_production_guardrail("https://staging.example.com")
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+
+    check_production_guardrail("https://staging.example.com")
+    check_production_guardrail("http://127.0.0.1:8000")
+
+    report_path = tmp_path / "soak_dry_run.json"
+    rc_ok = soak_main(["--dry-run", "--base-url", "http://127.0.0.1:8000", "--output-json", str(report_path)])
+    assert rc_ok == 0
+    dry_report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert dry_report["mode"] == "dry_run"
+    assert dry_report["network_calls_made"] == 0
+    assert dry_report["guardrail"] == "passed"
+
+    rc_blocked = soak_main(["--dry-run", "--base-url", "https://prod.bharattech.com"])
+    assert rc_blocked != 0
+
+
+def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_with_mock_transport():
+    """Verify run_soak executes ad request -> signed click -> test conversion + health polls via httpx MockTransport."""
+    from scripts.staging_soak_test import run_soak
+
+    seen = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/api/v1/ad/request" and request.method == "POST":
+            seen["ad"] += 1
+            return httpx.Response(
+                200,
+                json={
+                    "request_id": "req_soak_001",
+                    "ads": [
+                        {
+                            "ad_id": "ad_1_1",
+                            "campaign_id": 1,
+                            "creative_id": 1,
+                            "tracking": {
+                                "impression_url": "https://staging.example.com/api/v1/event/track?type=impression&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef",
+                                "click_url": "https://staging.example.com/api/v1/event/track?type=click&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef",
+                                "conversion_url": "https://staging.example.com/api/v1/event/conversion",
+                                "click_token": "req_soak_001.1.1.1700000000.cafebabe",
+                            },
+                        }
+                    ],
+                    "count": 1,
+                    "total": 1,
+                },
+            )
+        if path == "/api/v1/event/track" and request.method == "GET":
+            assert request.url.params.get("type") == "click"
+            assert request.url.params.get("sig")
+            seen["click"] += 1
+            return httpx.Response(200, json={"success": True, "message": "Event recorded"})
+        if path == "/api/v1/event/conversion" and request.method == "POST":
+            body = json.loads(request.content.decode("utf-8"))
+            assert body["click_token"] == "req_soak_001.1.1.1700000000.cafebabe"
+            assert body["is_test"] is True
+            assert body["currency"] == "INR"
+            seen["conversion"] += 1
+            return httpx.Response(200, json={"success": True, "is_test": True})
+        if path == "/health/ready":
+            seen["ready"] += 1
+            return httpx.Response(200, json={"ready": True, "status": "ready"})
+        if path == "/health/outbox":
+            seen["outbox"] += 1
+            return httpx.Response(200, json={"status": "healthy"})
+        return httpx.Response(404, json={"detail": "Unexpected route"})
+
+    report = asyncio.run(
+        run_soak(
+            base_url="https://staging.example.com",
+            duration_seconds=0.35,
+            ad_qps=20.0,
+            click_qps=15.0,
+            conversion_qps=10.0,
+            concurrency=8,
+            health_interval_seconds=0.1,
+            transport=httpx.MockTransport(handler),
+        )
+    )
+
+    assert seen["ad"] >= 1
+    assert seen["click"] >= 1
+    assert seen["conversion"] >= 1
+    assert seen["ready"] >= 1
+    assert seen["outbox"] >= 1
+    assert report["workloads"]["ad_request"]["succeeded"] == seen["ad"]
+    assert report["workloads"]["click"]["succeeded"] == seen["click"]
+    assert report["workloads"]["conversion"]["succeeded"] == seen["conversion"]
+    assert report["health_probes"]["ready_failures"] == 0
+    assert report["summary"]["overall_error_rate_pct"] == 0.0
+    assert report["summary"]["passed"] is True
+    # Ensure report is strictly JSON-serializable
+    json.dumps(report)
+
+
+def test_runbook_security_accuracy_and_makefile_alignment():
+    """Verify hardened runbooks avoid CLI secret args, align alert/service names, and Makefile has no stale Lua target."""
+    rb01 = (RUNBOOKS_DIR / "01_deployment.md").read_text(encoding="utf-8")
+    rb02 = (RUNBOOKS_DIR / "02_rollback.md").read_text(encoding="utf-8")
+    rb03 = (RUNBOOKS_DIR / "03_database_restore.md").read_text(encoding="utf-8")
+    rb07 = (RUNBOOKS_DIR / "07_financial_reconciliation.md").read_text(encoding="utf-8")
+    rb10 = (RUNBOOKS_DIR / "10_release_governance_and_soak_rehearsal.md").read_text(encoding="utf-8")
+    makefile_text = (REPO_ROOT / "backend" / "Makefile").read_text(encoding="utf-8")
+
+    # 1. No CLI --passphrase argv secret exposure in deployment/restore runbooks
+    assert "--passphrase " not in rb01
+    assert "--passphrase " not in rb03
+
+    # 2. Rollback runbook uses real alert_rules.yml alert names
+    assert "AdServerElevatedErrorRate" in rb02
+    assert "AdServerP95LatencyHigh" in rb02
+    assert "LiteAdsHighHttpErrorRate" not in rb02
+    assert "LiteAdsAdServingLatencyDegraded" not in rb02
+
+    # 3. Financial reconciliation runbook uses real ReconciliationService & integer/INR schema
+    assert "ReconciliationService" in rb07
+    assert "reconcile_all_wallets" not in rb07
+    assert "FinancialLedgerDiscrepancy" in rb07
+    assert "LiteAdsFinancialLedgerDrift" not in rb07
+    assert "gen_random_uuid()" not in rb07
+    assert "'USD'" not in rb07
+    assert "'INR'" in rb07
+
+    # 4. Runbook 10 lists all 7 github-actions checks, CODEOWNERS caveat, and staging_soak_test.py
+    for required_check in (
+        "Backend Quality & Regression Gates",
+        "Frontend Typecheck, Build & Unit Tests",
+        "PostgreSQL Concurrency & Ledger Integration",
+        "Playwright Real-Browser E2E Security Quality Gate",
+        "Analyze (python)",
+        "Analyze (javascript-typescript)",
+        "Trivy Vulnerability Scan & Artifact SBOM",
+    ):
+        assert required_check in rb10
+    assert "github-actions" in rb10
+    assert ".github/CODEOWNERS" in rb10
+    assert "staging_soak_test.py" in rb10
+
+    # 5. Makefile does not reference nonexistent benchmark.lua
+    assert "scripts/benchmark.lua" not in makefile_text
+    assert "scripts/benchmark.py" in makefile_text
+    assert "scripts/staging_soak_test.py" in makefile_text

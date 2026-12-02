@@ -14,20 +14,20 @@ In Bharattech Ads, the financial state is governed by three strict invariants:
 ---
 
 ## 2. Daily Reconciliation Routine
-The automated reconciliation worker runs nightly at 00:00 UTC. To run the reconciliation audit on demand:
+To run the reconciliation audit on demand via `ReconciliationService` (or `POST /api/v1/finance/reconcile` with an admin token):
 ```bash
 docker compose --env-file .env.prod -f backend/docker-compose.prod.yml exec ad-server \
   python -c "
 import asyncio
-from liteads.common.database import get_session
-from liteads.ad_server.services.billing import reconcile_all_wallets
+from liteads.common.database import db
+from liteads.ad_server.services.reconciliation_service import ReconciliationService
 
 async def main():
-    async for s in get_session():
-        anomalies = await reconcile_all_wallets(s)
-        print(f'Reconciliation completed. Discrepancies found: {len(anomalies)}')
-        for a in anomalies:
-            print(f'Advertiser {a.advertiser_id}: Wallet={a.wallet_balance}, Ledger={a.ledger_balance}, Drift={a.drift}')
+    async for s in db.get_session():
+        report = await ReconciliationService(s).reconcile()
+        print(f'Reconciliation status={report.status}, discrepancies={len(report.discrepancies)}')
+        for d in report.discrepancies:
+            print(d)
         break
 
 asyncio.run(main())
@@ -37,7 +37,7 @@ asyncio.run(main())
 ---
 
 ## 3. Investigating & Resolving Wallet Drift
-If `LiteAdsFinancialLedgerDrift` alert fires:
+If `FinancialLedgerDiscrepancy` alert fires:
 1. Identify the affected advertiser ID from alert labels or query:
    ```sql
    SELECT 
@@ -60,13 +60,12 @@ If `LiteAdsFinancialLedgerDrift` alert fires:
 ---
 
 ## 4. Manual Ledger Adjustment with Audit Log
-When issuing an operational refund (e.g., fraud mitigation or dispute resolution):
+When issuing an operational refund (`TransactionType.REFUND = 4`; `transactions.id` is auto-increment integer and `currency` is `'INR'`):
 ```sql
 BEGIN;
 
--- 1. Insert immutable transaction entry
+-- 1. Insert immutable transaction entry (type 4 = TransactionType.REFUND, amount Numeric(12, 6))
 INSERT INTO transactions (
-    id,
     advertiser_id,
     type,
     amount,
@@ -76,18 +75,17 @@ INSERT INTO transactions (
     is_cleared,
     created_at
 ) VALUES (
-    gen_random_uuid(),
     1,
-    'REFUND',
-    25.0000,
-    'USD',
+    4,
+    25.000000,
+    'INR',
     'INCIDENT-2026-11-12-FRAUD',
     'Approved operational refund for fraudulent ad unit activity per Runbook 06',
     true,
     NOW()
 );
 
--- 2. Update cached advertiser balance atomically
+-- 2. Update cached advertiser balance atomically (Numeric(12, 4))
 UPDATE advertisers
 SET 
     balance = balance + 25.0000,
