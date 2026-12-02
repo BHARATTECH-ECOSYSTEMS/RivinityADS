@@ -153,11 +153,11 @@ Before tagging a production release candidate (RC), a mandatory 24-hour staging 
 Once per quarter or prior to major database migrations:
 1. Generate an encrypted database snapshot using `backend/scripts/backup_db.py`.
 2. Restore the encrypted backup into an isolated staging database per `Runbook 03`.
-3. Verify table counts, zero ledger drift, and authoritative migration head (`x3y4z5a6b7c8` — verify dynamically via `python -m alembic -c backend/alembic.ini heads`).
+3. Verify table counts, zero ledger drift, and authoritative migration head (`z5a6b7c8d9e0` — verify dynamically via `python -m alembic -c backend/alembic.ini heads`).
 
 ### 3.3 Production Rollback Drill
 Verify team capability to execute zero-downtime rollback per `Runbook 02`:
-1. Revert to the previous stable release SHA (note `docker-compose.prod.yml` currently uses `build:` until `IMAGE_TAG`/digest parameterization is added post-PR #25).
+1. Roll back to the previous stable immutable release image by setting `IMAGE_TAG=<previous-sha>` (or `BACKEND_IMAGE=<registry>/rivinityads-backend@sha256:<digest>`) and running `docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker` (or `--build` from `<previous-sha>` if the prior image is not pre-pulled/cached locally).
 2. Ensure downgrade or backward-compatible schema tolerance.
 3. Verify ad serving health endpoints (`/health/ready`, `/health/outbox`) report `healthy` within 60 seconds of cutover.
 
@@ -168,7 +168,7 @@ Verify team capability to execute zero-downtime rollback per `Runbook 02`:
 Before flipping traffic to a new release, all items must receive explicit sign-off:
 
 - [ ] **CI Pipeline Green:** All 7 required GitHub Actions checks green on the release commit.
-- [ ] **Alembic Single-Head:** Migration tree contains exactly 1 head matching `x3y4z5a6b7c8` (confirm with `python -m alembic -c backend/alembic.ini heads`).
+- [ ] **Alembic Single-Head:** Migration tree contains exactly 1 head matching `z5a6b7c8d9e0` (confirm with `python -m alembic -c backend/alembic.ini heads`).
 - [ ] **Security Secrets Verification:** No default passwords in production `.env`; `LITEADS_AUTH__JWT_SECRET` and `LITEADS_TRACKING__SECRET` exceed 32 characters.
 - [ ] **Deterministic Serving Invariant:** Ad serving defaults to statistical CTR/CVR scoring; ML prediction flag disabled or gated behind fallback.
 - [ ] **Financial Ledger Audit:** Nightly reconciliation confirms zero discrepancy between `advertisers.balance` and `transactions` sums.

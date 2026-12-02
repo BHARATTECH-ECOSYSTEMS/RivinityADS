@@ -35,12 +35,24 @@ Database migrations must follow the **Expand / Contract pattern**:
 ---
 
 ## 3. Container & Image Rollback
-1. **Identify Previous Stable Release SHA:**
-   Check the deployment log or git tag for the previous stable commit (e.g., `git-sha-a1b2c3d`).
-2. **Check Out / Pin Previous Stable Release:**
-   Note that `backend/docker-compose.prod.yml` currently builds `ad-server` and worker containers locally via `build:` (until `image:` tag/digest parameterization is added post-PR #25). Check out the previous stable release commit SHA (or update `image:` tags in `docker-compose.prod.yml` once parameterized).
-3. **Re-deploy API & Workers to Previous Version:**
+1. **Identify Previous Stable Release SHA or Digest:**
+   Check the deployment log or git tag for the previous stable release commit SHA (e.g., `c6bb81dc91c53981f9ef72351965355b64ed6f6d`) or its immutable container digest (`@sha256:...`).
+2. **Pin Previous Release Image and Re-deploy API & Workers (`--no-build`):**
+   `backend/docker-compose.prod.yml` parameterizes `migration`, `ad-server`, and all worker services via `${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}`. Pin either `IMAGE_TAG` (tag-based SHA rollback) or `BACKEND_IMAGE` (full registry digest override) and deploy the pre-built/cached images without rebuilding:
    ```bash
+   # Option A: Immutable Git commit SHA tag rollback (rivinityads-backend:${IMAGE_TAG})
+   export IMAGE_TAG=<previous-sha>
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker
+
+   # Option B: Full immutable registry digest rollback (overrides IMAGE_TAG)
+   export BACKEND_IMAGE=<registry>/rivinityads-backend@sha256:<digest>
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker
+   ```
+3. **Fallback (If Previous Release Image Is Not Pre-Pulled/Cached Locally):**
+   Check out the previous stable commit SHA and build the pinned image locally before restarting services:
+   ```bash
+   git checkout <previous-sha>
+   export IMAGE_TAG=<previous-sha>
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --build ad-server webhook-worker optimization-worker notification-worker digest-worker
    ```
 4. **Reload Reverse Proxy Cache:**

@@ -384,3 +384,72 @@ def test_runbook_security_accuracy_and_makefile_alignment():
     assert "scripts/benchmark.lua" not in makefile_text
     assert "scripts/benchmark.py" in makefile_text
     assert "scripts/staging_soak_test.py" in makefile_text
+
+
+def test_compose_backend_image_tag_and_digest_parameterization():
+    """Verify all 6 backend services in docker-compose.prod.yml parameterize image tags/digests without :latest."""
+    compose_data = yaml.safe_load(PROD_COMPOSE_PATH.read_text(encoding="utf-8"))
+    services = compose_data["services"]
+
+    backend_services = (
+        "migration",
+        "ad-server",
+        "webhook-worker",
+        "optimization-worker",
+        "notification-worker",
+        "digest-worker",
+    )
+    rendered_images: set[str] = set()
+    for svc_name in backend_services:
+        svc = services[svc_name]
+        image_expr = svc.get("image")
+        assert isinstance(image_expr, str) and image_expr.strip(), (
+            f"Service '{svc_name}' in docker-compose.prod.yml must define an image: expression"
+        )
+        assert ":latest" not in image_expr, (
+            f"Service '{svc_name}' must never use :latest in image expression: {image_expr}"
+        )
+        assert "BACKEND_IMAGE" in image_expr and "IMAGE_TAG" in image_expr, (
+            f"Service '{svc_name}' image expression must support both BACKEND_IMAGE and IMAGE_TAG: {image_expr}"
+        )
+        rendered_images.add(image_expr)
+
+    assert len(rendered_images) == 1, (
+        f"All 6 backend services must share consistent image parameterization, found: {rendered_images}"
+    )
+
+    env_example_text = ENV_EXAMPLE_PATH.read_text(encoding="utf-8")
+    assert "IMAGE_TAG=" in env_example_text
+    assert "BACKEND_IMAGE=" in env_example_text
+    assert ":latest" not in env_example_text
+
+
+def test_operational_docs_synced_to_authoritative_alembic_head_and_rollback_runbooks():
+    """Verify operational docs match live authoritative Alembic head and document IMAGE_TAG/--no-build rollback."""
+    from liteads.common.alembic_utils import get_authoritative_alembic_head
+
+    authoritative_head = get_authoritative_alembic_head(REPO_ROOT / "backend" / "alembic.ini")
+    assert authoritative_head == "z5a6b7c8d9e0"
+
+    doc_targets = (
+        README_PATH,
+        REPO_ROOT / "backend" / "README.md",
+        RUNBOOKS_DIR / "03_database_restore.md",
+        RUNBOOKS_DIR / "10_release_governance_and_soak_rehearsal.md",
+    )
+    for doc_path in doc_targets:
+        text = doc_path.read_text(encoding="utf-8")
+        assert authoritative_head in text, (
+            f"{doc_path.relative_to(REPO_ROOT)} must document authoritative Alembic head '{authoritative_head}'"
+        )
+        assert "x3y4z5a6b7c8" not in text, (
+            f"{doc_path.relative_to(REPO_ROOT)} still references stale head 'x3y4z5a6b7c8'"
+        )
+
+    rb02 = (RUNBOOKS_DIR / "02_rollback.md").read_text(encoding="utf-8")
+    rb10 = (RUNBOOKS_DIR / "10_release_governance_and_soak_rehearsal.md").read_text(encoding="utf-8")
+    for doc_name, text in (("02_rollback.md", rb02), ("10_release_governance_and_soak_rehearsal.md", rb10)):
+        assert "IMAGE_TAG" in text, f"{doc_name} must document IMAGE_TAG rollback"
+        assert "BACKEND_IMAGE" in text, f"{doc_name} must document BACKEND_IMAGE digest rollback"
+        assert "--no-build" in text, f"{doc_name} must document --no-build image rollback"
+        assert "post-PR #25" not in text, f"{doc_name} still contains stale post-PR #25 placeholder"
