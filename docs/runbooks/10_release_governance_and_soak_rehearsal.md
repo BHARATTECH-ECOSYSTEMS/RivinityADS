@@ -10,11 +10,16 @@ Standard operating procedure for release governance, mandatory GitHub repository
 All production code merges into `main` require strict continuous integration passing status and peer review. No direct pushes or force pushes are permitted.
 
 ### 1.1 Verified Mandatory CI Status Check Names
-The following **4 exact status check names** (emitted by `.github/workflows/ci.yml` and verified against live GitHub check runs for workflow `RivinityADS CI Quality Gates`) must be marked as required in GitHub repository settings:
-1. `Backend Quality & Regression Gates` (17-suite multi-phase backend pytest + Alembic single-head validation)
-2. `Frontend Typecheck, Build & Unit Tests` (TypeScript `tsc --noEmit`, Vite production bundle, 33-suite automated Node test runner)
+The following **7 exact status check names** (all emitted with App/Source = `github-actions` by `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, and `.github/workflows/security-scan-and-sbom.yml`) must be marked as required in GitHub repository settings:
+1. `Backend Quality & Regression Gates` (109 Suites multi-phase backend pytest + Alembic single-head validation + Prometheus/Alertmanager/Compose config checks)
+2. `Frontend Typecheck, Build & Unit Tests` (TypeScript `tsc --noEmit`, Vite production bundle, automated Node test runner)
 3. `PostgreSQL Concurrency & Ledger Integration` (PostgreSQL 15 transactional concurrency, idempotency, and zero-drift verification)
 4. `Playwright Real-Browser E2E Security Quality Gate` (Chromium browser-level security, consent gate, and 3-role journey assertions)
+5. `Analyze (python)` (CodeQL SAST analysis for Python)
+6. `Analyze (javascript-typescript)` (CodeQL SAST analysis for TypeScript/JavaScript)
+7. `Trivy Vulnerability Scan & Artifact SBOM` (Trivy FS/container image CVE scan + commit-SHA CycloneDX SBOM generation)
+
+*Important:* Do **not** require `Dependabot` (push-only) or `github-advanced-security` SARIF summary checks (`CodeQL`, `Trivy`), which can vary across non-SARIF commits.
 
 ### 1.2 GitHub Repository Ruleset Configuration (Recommended Modern Path)
 In GitHub Repository: `Settings` -> `Rules` -> `Rulesets` -> `New branch ruleset`:
@@ -29,17 +34,20 @@ In GitHub Repository: `Settings` -> `Rules` -> `Rulesets` -> `New branch ruleset
 1. **Restrict deletions:** Checked (prevents accidental branch deletion).
 2. **Block force pushes:** Checked (prevents history rewriting).
 3. **Require a pull request before merging:** Checked.
-   - **Required approvals:** Minimum `1` authorized engineering lead.
+   - **Required approvals:** Minimum `1` authorized non-author engineering lead.
    - **Dismiss stale pull request approvals when new commits are pushed:** Checked.
-   - **Require review from Code Owners:** Checked (activates once `.github/CODEOWNERS` is created with verified GitHub handle `@[OWNER_GITHUB_HANDLE]`).
+   - **Require review from Code Owners:** **Unchecked until `.github/CODEOWNERS` is committed** with verified GitHub handles (`.github/CODEOWNERS` does not exist yet on `main`).
    - **Require conversation resolution before merging:** Checked.
 4. **Require status checks to pass:** Checked.
    - **Require branches to be up to date before merging:** Checked (`strict: true`).
-   - **Status checks that are required:** Add all 4 exact verified check names:
+   - **Status checks that are required** (Source/App: `github-actions`):
      - `Backend Quality & Regression Gates`
      - `Frontend Typecheck, Build & Unit Tests`
      - `PostgreSQL Concurrency & Ledger Integration`
      - `Playwright Real-Browser E2E Security Quality Gate`
+     - `Analyze (python)`
+     - `Analyze (javascript-typescript)`
+     - `Trivy Vulnerability Scan & Artifact SBOM`
 5. **Recommended Additional Rules (enable once all contributors have signing configured):**
    - **Require signed commits:** Optional / Recommended (cryptographic GPG/SSH commit signature verification).
    - **Require linear history:** Optional / Recommended (Squash and merge or Rebase and merge; prevent merge bubbles).
@@ -50,14 +58,17 @@ If using classic branch protection (`Settings` -> `Branches` -> `Add branch prot
 2. **Require a pull request before merging:**
    - Require approvals: `1`
    - Dismiss stale pull request approvals when new commits are pushed: Checked
-   - Require review from Code Owners: Checked
+   - Require review from Code Owners: **Unchecked until `.github/CODEOWNERS` is committed**
 3. **Require status checks to pass before merging:**
    - Require branches to be up to date before merging: Checked
-   - Status checks to search and select:
+   - Status checks to search and select (App: `github-actions`):
      - `Backend Quality & Regression Gates`
      - `Frontend Typecheck, Build & Unit Tests`
      - `PostgreSQL Concurrency & Ledger Integration`
      - `Playwright Real-Browser E2E Security Quality Gate`
+     - `Analyze (python)`
+     - `Analyze (javascript-typescript)`
+     - `Trivy Vulnerability Scan & Artifact SBOM`
 4. **Require conversation resolution before merging:** Checked
 5. **Do not allow bypassing the above settings:** Checked (enforce on administrators)
 6. **Require signed commits:** Optional / Recommended
@@ -121,24 +132,34 @@ Findings must be triaged according to the following SLAs:
 Before tagging a production release candidate (RC), a mandatory 24-hour staging soak and operational rehearsal must be executed.
 
 ### 3.1 24-Hour Staging Soak Test
-1. **Traffic Replay:** Route synthetic traffic (100 QPS ad requests, 5 QPS tracking clicks, 0.5 QPS conversions) to the staging cluster.
+1. **Traffic Replay:** Run the staging soak harness (`backend/scripts/staging_soak_test.py`) against the live staging cluster (enforces a fail-closed production-target guardrail and writes a structured JSON report):
+   ```bash
+   python backend/scripts/staging_soak_test.py \
+     --base-url https://staging.example.com \
+     --duration-seconds 86400 \
+     --ad-qps 100 \
+     --click-qps 5 \
+     --conversion-qps 0.5 \
+     --output-json /tmp/staging_soak_report.json
+   ```
+   *(Validate configuration safely before starting with `--dry-run` or `make soak-staging-dry-run` in `backend/`).*
 2. **Resource Monitored Baselines:**
    - Memory leak inspection: API container RSS memory must remain flat over 24 hours.
    - Redis connection pool: Ensure connections return cleanly without pool starvation.
    - PostgreSQL lock contention: Ensure deadlocks remain zero (`pg_stat_database.deadlocks = 0`).
-3. **Laya Model Optimizer:** Verify automated hourly optimization cycle finishes cleanly without raising unhandled exceptions or violating bidding bounds.
+3. **Optimization Cycle:** Verify `optimization-worker` (`suggestions_only` mode by default; `LAYA_ENABLED=false` unless an external Laya cluster is configured) completes scheduled cycles without unhandled exceptions or mutating campaigns.
 
 ### 3.2 Database Restore Rehearsal (Disaster Recovery Drill)
 Once per quarter or prior to major database migrations:
 1. Generate an encrypted database snapshot using `backend/scripts/backup_db.py`.
 2. Restore the encrypted backup into an isolated staging database per `Runbook 03`.
-3. Verify table counts, zero ledger drift, and authoritative migration head (`x3y4z5a6b7c8`).
+3. Verify table counts, zero ledger drift, and authoritative migration head (`x3y4z5a6b7c8` — verify dynamically via `python -m alembic -c backend/alembic.ini heads`).
 
 ### 3.3 Production Rollback Drill
 Verify team capability to execute zero-downtime rollback per `Runbook 02`:
-1. Revert container image tags to the previous immutable release SHA.
+1. Revert to the previous stable release SHA (note `docker-compose.prod.yml` currently uses `build:` until `IMAGE_TAG`/digest parameterization is added post-PR #25).
 2. Ensure downgrade or backward-compatible schema tolerance.
-3. Verify ad serving health endpoints report `healthy` within 60 seconds of cutover.
+3. Verify ad serving health endpoints (`/health/ready`, `/health/outbox`) report `healthy` within 60 seconds of cutover.
 
 ---
 
@@ -146,8 +167,8 @@ Verify team capability to execute zero-downtime rollback per `Runbook 02`:
 
 Before flipping traffic to a new release, all items must receive explicit sign-off:
 
-- [ ] **CI Pipeline Green:** All 4 required GitHub Actions checks green on the release commit.
-- [ ] **Alembic Single-Head:** Migration tree contains exactly 1 head matching `x3y4z5a6b7c8`.
+- [ ] **CI Pipeline Green:** All 7 required GitHub Actions checks green on the release commit.
+- [ ] **Alembic Single-Head:** Migration tree contains exactly 1 head matching `x3y4z5a6b7c8` (confirm with `python -m alembic -c backend/alembic.ini heads`).
 - [ ] **Security Secrets Verification:** No default passwords in production `.env`; `LITEADS_AUTH__JWT_SECRET` and `LITEADS_TRACKING__SECRET` exceed 32 characters.
 - [ ] **Deterministic Serving Invariant:** Ad serving defaults to statistical CTR/CVR scoring; ML prediction flag disabled or gated behind fallback.
 - [ ] **Financial Ledger Audit:** Nightly reconciliation confirms zero discrepancy between `advertisers.balance` and `transactions` sums.

@@ -1,7 +1,7 @@
 # LiteAds Makefile
 # Common commands for development and deployment
 
-.PHONY: help install dev test lint format clean docker-up docker-down docker-logs
+.PHONY: help install dev test lint format clean docker-up docker-down docker-logs benchmark soak-staging-dry-run
 
 # Default target
 help:
@@ -26,8 +26,9 @@ help:
 	@echo "  make db-mock     Generate mock data"
 	@echo ""
 	@echo "Utilities:"
-	@echo "  make clean       Clean build artifacts"
-	@echo "  make benchmark   Run performance benchmark"
+	@echo "  make clean               Clean build artifacts"
+	@echo "  make benchmark           Run performance benchmark"
+	@echo "  make soak-staging-dry-run Validate staging soak harness without sending traffic"
 
 # =============================================================================
 # Development
@@ -129,9 +130,10 @@ clean:
 	find . -type f -name "*.pyc" -delete
 
 benchmark:
-	@echo "Running benchmark with wrk..."
-	@echo "Make sure wrk is installed: brew install wrk"
-	wrk -t4 -c100 -d30s -s scripts/benchmark.lua http://localhost:8000/api/v1/ad/request
+	python scripts/benchmark.py --url http://localhost:8000 --concurrency 50 --requests 1000
+
+soak-staging-dry-run:
+	python scripts/staging_soak_test.py --dry-run --base-url http://127.0.0.1:8000
 
 health:
 	curl -s http://localhost:8000/health | python -m json.tool

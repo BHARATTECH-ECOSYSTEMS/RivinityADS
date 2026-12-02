@@ -29,14 +29,14 @@ Before triggering any production release:
    ```bash
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml config --quiet
    ```
-3. **Database Backup:** Create a pre-deployment snapshot before running migrations:
+3. **Database Backup:** Create a pre-deployment snapshot before running migrations. Pass credentials via environment variables (`DATABASE_URL` and `BACKUP_PASSPHRASE`) rather than CLI arguments so secrets are never exposed in process listings (`ps aux`) or shell history:
    ```bash
+   export DATABASE_URL="postgresql://${LITEADS_DATABASE__USER}:${LITEADS_DATABASE__PASSWORD}@postgres:5432/liteads"
+   export BACKUP_PASSPHRASE="<strong-backup-passphrase>"
    python backend/scripts/backup_db.py \
-     --db-url "postgresql://${LITEADS_DATABASE__USER}:${LITEADS_DATABASE__PASSWORD}@postgres:5432/liteads" \
      --backup-dir /var/backups/liteads \
      --encrypt
    ```
-   *(Ensure `BACKUP_PASSPHRASE` is exported in the environment or passed via `--passphrase`)*.
 4. **Image Tagging:** Verify that Docker images are built and pinned with immutable Git commit SHAs or version tags (no `:latest` tags in production).
 5. **Optimization Worker & External Dependencies:**
    - Verify `LITEADS_OPTIMIZATION__MODE` is explicitly configured or left to default to `suggestions_only` (zero automated campaign mutations). Supported modes: `suggestions_only`, `shadow`, `limited_pilot`, `autopilot`. Any invalid string fails closed at container startup.

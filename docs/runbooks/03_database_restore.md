@@ -7,8 +7,8 @@ Step-by-step restoration of PostgreSQL from an encrypted, authenticated backup a
 
 ## 1. Prerequisites
 1. **Backup Artifact:** Encrypted backup archive (`*.sql.gz.enc`) and companion SHA-256 checksum manifest (`*.sha256`).
-2. **Decryption Key:** The backup passphrase (`BACKUP_PASSPHRASE` or `BACKUP_ENCRYPTION_KEY` environment variable or `--passphrase` parameter).
-3. **Target Database Instance:** A provisioned PostgreSQL server accessible via connection string.
+2. **Decryption Key:** Export `BACKUP_PASSPHRASE` (or `BACKUP_ENCRYPTION_KEY`) in the environment. Never pass passphrases or DB passwords on CLI argv (`ps aux` / shell history exposure).
+3. **Target Database Instance:** Export `RESTORE_DATABASE_URL` (or `DATABASE_URL` / `LITEADS_DATABASE__URL`) pointing to the provisioned target PostgreSQL server.
 
 ---
 
@@ -18,27 +18,26 @@ Before restoring into any database, verify the cryptographic integrity of the ba
 # 1. Verify SHA-256 checksum
 sha256sum -c backup_20261112_180000.sql.gz.enc.sha256
 ```
-*Note:* The restoration script (`restore_db.py`) uses AES-256-GCM authenticated encryption. Any tampered ciphertext byte or altered GCM auth tag will cause immediate decryption failure before any database connection is opened. You can also run an offline verification drill using `--verify-only`:
+*Note:* The restoration script (`restore_db.py`) uses AES-256-GCM authenticated encryption. Any tampered ciphertext byte or altered GCM auth tag will cause immediate decryption failure before any database connection is opened. You can also run an offline verification drill using `--verify-only` (reading `BACKUP_PASSPHRASE` from the environment):
 ```bash
+export BACKUP_PASSPHRASE="<production-backup-passphrase>"
 python backend/scripts/restore_db.py \
   --input /var/backups/liteads/backup_20261112_180000.sql.gz.enc \
-  --passphrase "$BACKUP_PASSPHRASE" \
   --verify-only
 ```
 
 ---
 
 ## 3. Restoration Procedure
-Execute the automated restore script using `--verify` to inspect table counts and transaction records:
+Execute the automated restore script using `--verify` to inspect table counts and transaction records (reading `BACKUP_PASSPHRASE` and `RESTORE_DATABASE_URL` from the environment):
 ```bash
-# Export the backup passphrase securely
+# Export the backup passphrase and target database URL securely
 export BACKUP_PASSPHRASE="<production-backup-passphrase>"
+export RESTORE_DATABASE_URL="postgresql://${LITEADS_DATABASE__USER}:${LITEADS_DATABASE__PASSWORD}@postgres:5432/liteads"
 
 # Execute restoration to target database (add --allow-production-target when targeting production)
 python backend/scripts/restore_db.py \
   --input /var/backups/liteads/backup_20261112_180000.sql.gz.enc \
-  --passphrase "$BACKUP_PASSPHRASE" \
-  --db-url "postgresql://${LITEADS_DATABASE__USER}:${LITEADS_DATABASE__PASSWORD}@postgres:5432/liteads" \
   --verify
 ```
 

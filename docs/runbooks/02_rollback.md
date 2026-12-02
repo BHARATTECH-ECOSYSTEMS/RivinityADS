@@ -7,8 +7,8 @@ Procedures for rapidly rolling back code and database changes in the event of se
 
 ## 1. When to Trigger a Rollback
 Trigger an immediate rollback if any of the following occur within 30 minutes of deployment:
-1. **HTTP 5xx Error Rate > 1%** sustained over 3 consecutive minutes (`LiteAdsHighHttpErrorRate`).
-2. **Ad Serving Latency p95 > 500ms** sustained over 5 minutes (`LiteAdsAdServingLatencyDegraded`).
+1. **HTTP 5xx Error Rate > 1%** sustained over 3 consecutive minutes (`AdServerElevatedErrorRate`).
+2. **Ad Serving Latency p95 > 500ms** sustained over 5 minutes (`AdServerP95LatencyHigh`).
 3. **Database Connection Saturation > 85%** or unrecoverable lock contention.
 4. **Financial Invariant Failure:** Discrepancy between advertiser wallet balance and ledger entries detected.
 5. **Critical Feature Regression:** Advertisers unable to fund wallets or tracking links returning signature failures.
@@ -37,11 +37,11 @@ Database migrations must follow the **Expand / Contract pattern**:
 ## 3. Container & Image Rollback
 1. **Identify Previous Stable Release SHA:**
    Check the deployment log or git tag for the previous stable commit (e.g., `git-sha-a1b2c3d`).
-2. **Update Image Tags:**
-   Update `docker-compose.prod.yml` or the deployment environment variable `IMAGE_TAG=<previous-sha>`.
+2. **Check Out / Pin Previous Stable Release:**
+   Note that `backend/docker-compose.prod.yml` currently builds `ad-server` and worker containers locally via `build:` (until `image:` tag/digest parameterization is added post-PR #25). Check out the previous stable release commit SHA (or update `image:` tags in `docker-compose.prod.yml` once parameterized).
 3. **Re-deploy API & Workers to Previous Version:**
    ```bash
-   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps ad-server webhook-worker optimization-worker notification-worker digest-worker
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --build ad-server webhook-worker optimization-worker notification-worker digest-worker
    ```
 4. **Reload Reverse Proxy Cache:**
    ```bash
