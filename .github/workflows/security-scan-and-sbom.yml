@@ -81,16 +81,31 @@ jobs:
           format: 'table'
           exit-code: '0'
 
+      - name: Check Trivy SARIF Report Existence
+        id: check_sarif
+        if: always()
+        run: |
+          if [ -f trivy-fs.sarif ]; then
+            echo "fs_sarif_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fs_sarif_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f trivy-image.sarif ]; then
+            echo "image_sarif_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_sarif_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload Trivy Filesystem SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
+        if: always() && steps.check_sarif.outputs.fs_sarif_exists == 'true'
         with:
           sarif_file: 'trivy-fs.sarif'
           category: 'trivy-fs'
 
       - name: Upload Trivy Container Image SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
+        if: always() && steps.check_sarif.outputs.image_sarif_exists == 'true'
         with:
           sarif_file: 'trivy-image.sarif'
           category: 'trivy-image'
