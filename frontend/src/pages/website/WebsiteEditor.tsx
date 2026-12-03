@@ -2159,6 +2159,7 @@ export const WebsiteEditor: React.FC = () => {
           isOpen={isQuestionnaireOpen}
           projectId={project.id}
           projectName={project.name}
+          initialProfile={project.business_profile}
           onClose={() => setIsQuestionnaireOpen(false)}
           onComplete={(audit, count) => {
             setAiNoticeMessage(

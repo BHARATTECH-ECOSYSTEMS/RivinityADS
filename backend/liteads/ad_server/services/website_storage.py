@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 import mimetypes
 import os
 from pathlib import Path
+import re
+import secrets
 import shutil
 from typing import Any
 
@@ -32,8 +34,14 @@ ALLOWED_EXTENSIONS: set[str] = {
     ".woff", ".woff2", ".ttf", ".eot",
 }
 
-# 5 MB max per file
+BUSINESS_IMAGE_EXTENSIONS: set[str] = {".png", ".jpg", ".jpeg", ".webp"}
+VERIFICATION_VIDEO_EXTENSIONS: set[str] = {".mp4", ".webm", ".mov"}
+
+# 5 MB max per standard/image file
 MAX_FILE_SIZE_BYTES: int = 5 * 1024 * 1024
+
+# 25 MB max per verification proof video
+MAX_VERIFICATION_VIDEO_BYTES: int = 25 * 1024 * 1024
 
 # 50 MB total quota per website project
 MAX_PROJECT_QUOTA_BYTES: int = 50 * 1024 * 1024
@@ -94,7 +102,12 @@ class WebsiteStorageService:
         return p_dir
 
     def resolve_safe_path(
-        self, owner_user_id: int, project_id: int, relative_path: str, must_exist: bool = False
+        self,
+        owner_user_id: int,
+        project_id: int,
+        relative_path: str,
+        must_exist: bool = False,
+        allowed_extensions: set[str] | None = None,
     ) -> Path:
         """
         Resolve a relative path within the project directory.
@@ -126,11 +139,12 @@ class WebsiteStorageService:
             raise PathTraversalError(f"Path traversal sequence detected in '{relative_path}'.")
 
         # Extension check
+        permitted = allowed_extensions if allowed_extensions is not None else ALLOWED_EXTENSIONS
         suffix = Path(clean_path).suffix.lower()
-        if not suffix or suffix not in ALLOWED_EXTENSIONS:
+        if not suffix or suffix not in permitted:
             raise InvalidFileTypeError(
                 f"File extension '{suffix}' is not permitted. "
-                f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+                f"Allowed: {', '.join(sorted(permitted))}"
             )
 
         # Build absolute candidate path
@@ -243,12 +257,124 @@ class WebsiteStorageService:
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
 
+    @staticmethod
+    def _sanitize_asset_filename(filename: str) -> str:
+        raw = (filename or "").replace("\\", "/")
+        if "\0" in raw or ".." in raw.split("/"):
+            raise PathTraversalError("Unsafe filename detected.")
+        base = Path(raw).name.strip()
+        if not base or base in (".", ".."):
+            raise PathTraversalError("Invalid filename.")
+        stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", Path(base).stem).strip("_") or "asset"
+        suffix = Path(base).suffix.lower()
+        return f"{stem[:60]}_{secrets.token_hex(4)}{suffix}"
+
+    @staticmethod
+    def _validate_asset_magic(content: bytes, suffix: str, is_video: bool) -> None:
+        if len(content) < 8:
+            raise InvalidFileTypeError("Uploaded file is empty or truncated.")
+        if is_video:
+            is_mp4_mov = len(content) >= 12 and content[4:8] in (b"ftyp", b"moov", b"mdat", b"wide")
+            is_webm = content.startswith(b"\x1a\x45\xdf\xa3")
+            if suffix in (".mp4", ".mov") and not is_mp4_mov:
+                raise InvalidFileTypeError("File header does not match a valid MP4/MOV video.")
+            if suffix == ".webm" and not is_webm:
+                raise InvalidFileTypeError("File header does not match a valid WEBM video.")
+        else:
+            is_png = content.startswith(b"\x89PNG\r\n\x1a\n")
+            is_jpg = content.startswith(b"\xff\xd8\xff")
+            is_webp = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+            if suffix == ".png" and not is_png:
+                raise InvalidFileTypeError("File header does not match a valid PNG image.")
+            if suffix in (".jpg", ".jpeg") and not is_jpg:
+                raise InvalidFileTypeError("File header does not match a valid JPEG image.")
+            if suffix == ".webp" and not is_webp:
+                raise InvalidFileTypeError("File header does not match a valid WEBP image.")
+
+    def save_business_asset(
+        self,
+        owner_user_id: int,
+        project_id: int,
+        kind: str,
+        filename: str,
+        content: bytes,
+    ) -> dict[str, Any]:
+        """Store a logo, business photo, or private verification video safely."""
+        if kind not in ("logo", "photo", "verification_video"):
+            raise InvalidFileTypeError(f"Unsupported business asset kind '{kind}'.")
+
+        is_video = kind == "verification_video"
+        allowed = VERIFICATION_VIDEO_EXTENSIONS if is_video else BUSINESS_IMAGE_EXTENSIONS
+        max_bytes = MAX_VERIFICATION_VIDEO_BYTES if is_video else MAX_FILE_SIZE_BYTES
+
+        if len(content) > max_bytes:
+            raise StorageQuotaExceededError(
+                f"File size ({len(content)} bytes) exceeds the maximum allowed ({max_bytes} bytes)."
+            )
+
+        safe_name = self._sanitize_asset_filename(filename)
+        suffix = Path(safe_name).suffix.lower()
+        if suffix not in allowed:
+            raise InvalidFileTypeError(
+                f"File extension '{suffix}' is not permitted for {kind}. Allowed: {', '.join(sorted(allowed))}"
+            )
+
+        self._validate_asset_magic(content, suffix, is_video=is_video)
+
+        subdir = {
+            "logo": "business/logo",
+            "photo": "business/photos",
+            "verification_video": "_private/verification",
+        }[kind]
+        rel_path = f"{subdir}/{safe_name}"
+
+        target_path = self.resolve_safe_path(
+            owner_user_id,
+            project_id,
+            rel_path,
+            must_exist=False,
+            allowed_extensions=allowed,
+        )
+
+        current_total = self.get_project_total_size(owner_user_id, project_id)
+        existing_size = target_path.stat().st_size if target_path.exists() else 0
+        new_total = current_total - existing_size + len(content)
+        if new_total > MAX_PROJECT_QUOTA_BYTES:
+            raise StorageQuotaExceededError(
+                f"Project quota exceeded: operation requires {new_total} bytes, quota is {MAX_PROJECT_QUOTA_BYTES} bytes."
+            )
+
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(content)
+
+        clean_rel = target_path.relative_to(self.get_project_dir(owner_user_id, project_id)).as_posix()
+        mime_type, _ = mimetypes.guess_type(str(target_path))
+
+        return {
+            "path": clean_rel,
+            "filename": Path(filename).name,
+            "size_bytes": len(content),
+            "content_type": mime_type or ("video/mp4" if is_video else "application/octet-stream"),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "is_private": is_video,
+        }
+
     def read_file(
         self, owner_user_id: int, project_id: int, relative_path: str
     ) -> tuple[bytes, str]:
         """Read a stored file and return (bytes, content_type)."""
+        clean_norm = (relative_path or "").replace("\\", "/").strip().lstrip("/")
+        allowed = (
+            ALLOWED_EXTENSIONS | VERIFICATION_VIDEO_EXTENSIONS
+            if clean_norm.startswith("_private/verification/")
+            else ALLOWED_EXTENSIONS
+        )
         target_path = self.resolve_safe_path(
-            owner_user_id, project_id, relative_path, must_exist=True
+            owner_user_id,
+            project_id,
+            relative_path,
+            must_exist=True,
+            allowed_extensions=allowed,
         )
         if not target_path.is_file():
             raise StorageFileNotFoundError(f"Target '{relative_path}' is not a regular file.")
@@ -261,9 +387,19 @@ class WebsiteStorageService:
         self, owner_user_id: int, project_id: int, relative_path: str
     ) -> bool:
         """Delete a file from the project directory. Returns True if deleted."""
+        clean_norm = (relative_path or "").replace("\\", "/").strip().lstrip("/")
+        allowed = (
+            ALLOWED_EXTENSIONS | VERIFICATION_VIDEO_EXTENSIONS
+            if clean_norm.startswith("_private/verification/")
+            else ALLOWED_EXTENSIONS
+        )
         try:
             target_path = self.resolve_safe_path(
-                owner_user_id, project_id, relative_path, must_exist=True
+                owner_user_id,
+                project_id,
+                relative_path,
+                must_exist=True,
+                allowed_extensions=allowed,
             )
         except StorageFileNotFoundError:
             return False

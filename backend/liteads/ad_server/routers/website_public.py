@@ -736,6 +736,65 @@ async def get_publisher_sdk():
 
 # ── Authenticated Draft Preview Route ──────────────────────────────────────
 
+def _validate_public_business_asset_path(asset_path: str) -> str:
+    """Restrict public/preview asset serving strictly to public business logo and photos."""
+    clean = (asset_path or "").strip().lstrip("/").replace("\\", "/")
+    if not clean or "\0" in clean or ".." in clean.split("/"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    if clean.startswith("_private/"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    if not (clean.startswith("business/logo/") or clean.startswith("business/photos/")):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    return clean
+
+
+@router.get("/preview/{token}/assets/{asset_path:path}")
+async def preview_draft_business_asset(
+    token: str,
+    asset_path: str,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Serve public business logo/photos inside an authenticated HMAC-signed draft preview."""
+    from liteads.ad_server.services.website_storage import (
+        InvalidFileTypeError,
+        PathTraversalError,
+        StorageFileNotFoundError,
+        SymlinkEscapeError,
+        website_storage,
+    )
+
+    verified = verify_preview_token(token)
+    if verified is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid or expired preview token.")
+
+    clean_path = _validate_public_business_asset_path(asset_path)
+    project_id, _user_id = verified
+    stmt = select(WebsiteProject).where(
+        WebsiteProject.id == project_id,
+        WebsiteProject.is_deleted == False,
+    )
+    project = (await session.execute(stmt)).scalar_one_or_none()
+    if project is None or project.status in (WebsiteStatus.SUSPENDED, WebsiteStatus.ARCHIVED):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+
+    try:
+        content_bytes, media_type = website_storage.read_file(
+            project.owner_user_id, project.id, clean_path
+        )
+    except (StorageFileNotFoundError, PathTraversalError, SymlinkEscapeError, InvalidFileTypeError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+
+    return Response(
+        content=content_bytes,
+        media_type=media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "X-Robots-Tag": "noindex, nofollow",
+        },
+    )
+
+
 @router.get("/preview/{token}", response_class=HTMLResponse)
 async def preview_draft_website(
     token: str,
@@ -835,6 +894,7 @@ async def preview_draft_website(
         base_origin=base_origin,
         is_preview=True,
     )
+    rendered = rendered.replace(f"/sites/{project.slug}/assets/", f"/preview/{token}/assets/")
 
     # Restrict iframe embedding solely to the authenticated editor origin
     editor_origins = ["'self'"]
@@ -975,6 +1035,40 @@ async def get_site_llms_txt_by_path(
 
 
 # ── Direct Path Routing (For testing and local environments without DNS) ──
+
+@router.get("/sites/{site_slug}/assets/{asset_path:path}")
+async def serve_published_site_asset(
+    site_slug: str,
+    asset_path: str,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Serve public logo/photos for a published website. Verification proof is strictly blocked."""
+    from liteads.ad_server.services.website_storage import (
+        InvalidFileTypeError,
+        PathTraversalError,
+        StorageFileNotFoundError,
+        SymlinkEscapeError,
+        website_storage,
+    )
+
+    clean_path = _validate_public_business_asset_path(asset_path)
+    project, _, _ = await _resolve_published_site_and_snapshot(site_slug, session)
+    try:
+        content_bytes, media_type = website_storage.read_file(
+            project.owner_user_id, project.id, clean_path
+        )
+    except (StorageFileNotFoundError, PathTraversalError, SymlinkEscapeError, InvalidFileTypeError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+
+    return Response(
+        content=content_bytes,
+        media_type=media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=3600",
+        },
+    )
+
 
 @router.get("/sites/{site_slug}", response_class=HTMLResponse)
 async def serve_site_home_by_path(

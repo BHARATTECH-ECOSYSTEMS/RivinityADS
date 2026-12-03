@@ -31,17 +31,11 @@ SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$")
 PAGE_SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$")
 HEX_COLOR_PATTERN = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
-DISALLOWED_SCRIPT_PATTERNS = [
-    re.compile(r"<\s*script", re.IGNORECASE),
-    re.compile(r"javascript\s*:", re.IGNORECASE),
-    re.compile(r"vbscript\s*:", re.IGNORECASE),
-    re.compile(r"data\s*:\s*text\/html", re.IGNORECASE),
-    re.compile(r"<\s*iframe", re.IGNORECASE),
-    re.compile(r"<\s*object", re.IGNORECASE),
-    re.compile(r"<\s*embed", re.IGNORECASE),
-    re.compile(r"<\s*style", re.IGNORECASE),
-    re.compile(r"\bon[a-z]+\s*=", re.IGNORECASE),  # onload=, onerror=, onclick=
-]
+from liteads.schemas._sanitizers import (
+    DISALLOWED_SCRIPT_PATTERNS,
+    sanitize_and_validate_text,
+    validate_safe_url,
+)
 
 ALLOWED_FONTS = {
     "Inter",
@@ -54,32 +48,6 @@ ALLOWED_FONTS = {
     "Merriweather",
     "system-ui",
 }
-
-
-def sanitize_and_validate_text(v: str | None, field_name: str = "text") -> str | None:
-    """Ensure text content contains no executable scripts or malicious tags."""
-    if v is None:
-        return None
-    for pattern in DISALLOWED_SCRIPT_PATTERNS:
-        if pattern.search(v):
-            raise ValueError(
-                f"Potentially unsafe HTML/JavaScript tags or event handlers detected in '{field_name}'."
-            )
-    return v
-
-
-def validate_safe_url(url: str | None, field_name: str = "url") -> str | None:
-    """Validate that URLs use safe protocols and no executable schemes."""
-    if not url:
-        return None
-    url_stripped = url.strip()
-    if any(pattern.search(url_stripped) for pattern in DISALLOWED_SCRIPT_PATTERNS):
-        raise ValueError(f"Unsafe script or scheme in '{field_name}'.")
-    if url_stripped.startswith(("/", "http://", "https://", "mailto:", "tel:")):
-        return url_stripped
-    raise ValueError(
-        f"'{field_name}' must begin with http://, https://, mailto:, tel:, or a relative path (/)."
-    )
 
 
 class ORMModel(BaseModel):
@@ -674,11 +642,15 @@ class PageReorderRequest(BaseModel):
 
 # ── Project Schemas ────────────────────────────────────────────────────────
 
+from liteads.schemas.business_profile import BusinessProfileIntake
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=2, max_length=255)
     slug: str = Field(min_length=3, max_length=63, description="Subdomain handle")
     template_id: str = Field(default="business_services", max_length=64)
     theme_config: ThemeConfig = Field(default_factory=ThemeConfig)
+    business_profile: BusinessProfileIntake | None = None
 
     @field_validator("name")
     @classmethod
@@ -733,6 +705,7 @@ class ProjectResponse(ORMModel):
     status: int
     monetization_status: int
     current_published_version_id: int | None
+    published_url: str | None = None
     is_deleted: bool
     business_profile: dict[str, Any] | None = None
     webmaster_tools: dict[str, Any] = Field(default_factory=dict)
@@ -755,6 +728,7 @@ class ProjectSummaryResponse(ORMModel):
     monetization_status: int
     is_deleted: bool
     current_published_version_id: int | None
+    published_url: str | None = None
     created_at: datetime
     updated_at: datetime
     page_count: int = 0

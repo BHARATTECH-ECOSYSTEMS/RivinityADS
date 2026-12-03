@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       "/api": { target: "http://localhost:8000", changeOrigin: true },
       "/preview": { target: "http://localhost:8000", changeOrigin: true },
+      "/sites": { target: "http://localhost:8000", changeOrigin: true },
       "/health": { target: "http://localhost:8000", changeOrigin: true },
       "/ping": { target: "http://localhost:8000", changeOrigin: true },
     },

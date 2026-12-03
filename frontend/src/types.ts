@@ -434,20 +434,69 @@ export interface FAQItem {
   answer: string;
 }
 
+export type BusinessLocationType = "physical_address" | "service_area" | "hybrid";
+export type BusinessLocationSource = "manual" | "auto_detected";
+export type BusinessVerificationMethod = "video" | "phone_sms" | "email" | "postcard" | "live_call";
+export type BusinessVerificationStatus = "unverified" | "pending_review" | "verified";
+
+export interface GeoCoordinates {
+  latitude: number;
+  longitude: number;
+  accuracy_meters?: number | null;
+}
+
+export interface StoredAssetMeta {
+  path: string;
+  filename?: string | null;
+  size_bytes: number;
+  content_type: string;
+  updated_at?: string | null;
+  is_private?: boolean;
+}
+
+export interface ReverseGeocodeResponse {
+  resolved: boolean;
+  latitude: number;
+  longitude: number;
+  street_address?: string | null;
+  city?: string | null;
+  state_region?: string | null;
+  postal_code?: string | null;
+  country?: string | null;
+  display_name?: string | null;
+}
+
 export interface BusinessProfileIntake {
   business_name: string;
   legal_name?: string | null;
   category: string;
+  business_category?: string | null;
+  business_category_custom?: string | null;
   tagline?: string | null;
   description?: string | null;
+  business_description?: string | null;
+  location_type?: BusinessLocationType;
+  location_source?: BusinessLocationSource;
   nap?: NAPDetails;
+  address?: NAPDetails | null;
   service_area_cities?: string[];
+  service_areas?: string[];
   service_radius_km?: number | null;
+  geo_coordinates?: GeoCoordinates | null;
+  phone?: string | null;
+  website_url?: string | null;
   hours?: DayHours[];
+  business_hours?: DayHours[];
   services_or_products?: ServiceProductItem[];
   languages?: string[];
   logo_url?: string | null;
   cover_image_url?: string | null;
+  logo_asset?: StoredAssetMeta | null;
+  photo_assets?: StoredAssetMeta[];
+  verification_method?: BusinessVerificationMethod | null;
+  verification_proof_asset?: StoredAssetMeta | null;
+  verification_contact?: string | null;
+  verification_status?: BusinessVerificationStatus;
   whatsapp_number?: string | null;
   google_maps_url?: string | null;
   social_links?: Record<string, string>;

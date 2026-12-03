@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import html as html_lib
 import math
 import re
 import secrets
@@ -1019,6 +1020,348 @@ class BusinessProfileService:
                 lines.append("")
 
         return "\n".join(lines)
+
+    @staticmethod
+    def format_category_label(category: str | None, custom_category: str | None = None) -> str:
+        """Return a human-readable category label from a taxonomy key or custom text."""
+        labels = {
+            "retail_store": "Retail Store",
+            "restaurant": "Restaurant",
+            "cafe": "Cafe & Bakery",
+            "grocery": "Grocery & Supermarket",
+            "health_clinic": "Healthcare & Clinic",
+            "dental_clinic": "Dental Clinic",
+            "pharmacy": "Pharmacy",
+            "salon_spa": "Salon & Spa",
+            "gym_fitness": "Gym & Fitness",
+            "coaching_education": "Education & Coaching",
+            "home_services": "Home Services",
+            "plumber": "Plumbing Services",
+            "electrician": "Electrical Services",
+            "contractor": "Construction & Contractor",
+            "real_estate": "Real Estate",
+            "automotive": "Automotive",
+            "auto_repair": "Automotive Repair",
+            "it_software": "IT & Software",
+            "travel_transport": "Travel & Transport",
+            "financial_services": "Financial Services",
+            "legal_accounting": "Legal & Accounting",
+            "tech_agency": "Technology & Digital Agency",
+            "local_service": "Local Business",
+            "general_business": "Local Business",
+        }
+        clean_cat = (category or "").strip().lower()
+        if clean_cat == "other" and custom_category and custom_category.strip():
+            return custom_category.strip()
+        if clean_cat in labels:
+            return labels[clean_cat]
+        if custom_category and custom_category.strip():
+            return custom_category.strip()
+        return clean_cat.replace("_", " ").title() if clean_cat else "Local Business"
+
+    @classmethod
+    def build_business_landing_home_blocks(
+        cls,
+        project_name: str,
+        project_slug: str,
+        template_id: str,
+        bp: BusinessProfileIntake,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """
+        Build Schema v2 auto-populated Home landing page blocks & SEO meta
+        strictly from public owner-entered Business Profile fields.
+        Private verification proof fields are NEVER included.
+        """
+        from liteads.schemas.website import validate_and_sanitize_open_design_html
+
+        biz_name = (bp.business_name or project_name).strip()
+        category_key = bp.business_category or bp.category
+        category_label = cls.format_category_label(category_key, bp.business_category_custom)
+        desc = (bp.business_description or bp.description or "").strip()
+        tagline = (bp.tagline or "").strip()
+        phone = (bp.phone or bp.nap.phone or "").strip()
+        tel_href = f"tel:{re.sub(r'[^+0-9]', '', phone)}" if phone and re.search(r"[0-9]", phone) else None
+        website_url = (bp.website_url or "").strip()
+
+        nap = bp.address or bp.nap
+        addr_parts = [
+            p
+            for p in (
+                nap.street_address,
+                nap.city,
+                nap.state_region,
+                nap.postal_code,
+                nap.country if (nap.street_address or nap.city or nap.postal_code) else None,
+            )
+            if p and str(p).strip()
+        ]
+        formatted_address = ", ".join(str(p).strip() for p in addr_parts)
+        service_areas = list(bp.service_areas or bp.service_area_cities or [])
+        coords = bp.geo_coordinates
+        lat = coords.latitude if coords else nap.latitude
+        lon = coords.longitude if coords else nap.longitude
+
+        public_photo_urls: list[dict[str, str]] = []
+        for idx, asset in enumerate(bp.photo_assets or []):
+            clean_path = (asset.path or "").replace("\\", "/").lstrip("/")
+            if clean_path.startswith("business/photos/"):
+                public_photo_urls.append({
+                    "image_url": f"/sites/{project_slug}/assets/{clean_path}",
+                    "alt_text": f"{biz_name} photo {idx + 1}",
+                    "caption": asset.filename or f"{biz_name} gallery {idx + 1}",
+                })
+
+        public_logo_url: str | None = bp.logo_url
+        if not public_logo_url and bp.logo_asset and bp.logo_asset.path.startswith("business/logo/"):
+            public_logo_url = f"/sites/{project_slug}/assets/{bp.logo_asset.path}"
+
+        # Template-tuned styling
+        alignment: str = "left" if template_id in ("clean-minimal-profile", "service-booking-pro") else "center"
+        hero_excerpt = tagline or (desc[:170] + "..." if len(desc) > 170 else desc)
+        location_chip = formatted_address or (", ".join(service_areas[:3]) if service_areas else "")
+        if hero_excerpt:
+            hero_subheadline = f"{category_label} • {hero_excerpt}"
+        elif location_chip:
+            hero_subheadline = f"{category_label} • {location_chip}"
+        else:
+            hero_subheadline = category_label
+        hero_subheadline = hero_subheadline[:295]
+
+        hero_cta = (
+            CtaButton(label=f"Call Now • {phone}"[:56], target_url=tel_href, style="primary")
+            if tel_href
+            else CtaButton(label="Contact Us", target_url="/#contact-us", style="primary")
+        )
+        hero_bg = (
+            public_photo_urls[0]["image_url"]
+            if (template_id == "modern-storefront-gallery" and public_photo_urls)
+            else bp.cover_image_url
+        )
+
+        blocks: list[BlockItem] = [
+            BlockItem(
+                id="blk_gbp_hero",
+                type=BlockType.HERO,
+                is_visible=True,
+                content=HeroContent(
+                    headline=biz_name[:160],
+                    subheadline=hero_subheadline,
+                    cta_button=hero_cta,
+                    background_image_url=hero_bg,
+                    alignment=alignment,  # type: ignore[arg-type]
+                ).model_dump(exclude_none=True),
+            )
+        ]
+
+        # About / Overview section
+        about_body = desc or (
+            f"{biz_name} is a {category_label}"
+            + (f" serving {location_chip}." if location_chip else ".")
+        )
+        blocks.append(
+            BlockItem(
+                id="blk_gbp_about",
+                type=BlockType.TEXT_SECTION,
+                is_visible=True,
+                content=TextSectionContent(
+                    heading=f"About {biz_name}"[:160],
+                    body=about_body,
+                ).model_dump(exclude_none=True),
+            )
+        )
+
+        # Photo Gallery (included when public photos exist)
+        if public_photo_urls:
+            blocks.append(
+                BlockItem(
+                    id="blk_gbp_gallery",
+                    type=BlockType.IMAGE_GALLERY,
+                    is_visible=True,
+                    content=ImageGalleryContent(
+                        title=f"{biz_name} Photos"[:160],
+                        images=[GalleryImage(**img) for img in public_photo_urls],
+                    ).model_dump(exclude_none=True),
+                )
+            )
+
+        # Location, Business Hours & Contact Details section (strictly public facts, never verification proof)
+        html_parts: list[str] = ['<div id="contact-us" class="gbp-details-grid">']
+        html_parts.append('<div class="gbp-details-card">')
+        html_parts.append("<h3>Location &amp; Contact</h3>")
+        html_parts.append(f"<p><strong>Category:</strong> {html_lib.escape(category_label)}</p>")
+
+        if bp.location_type == "service_area" and service_areas:
+            areas_esc = html_lib.escape(", ".join(service_areas))
+            html_parts.append(f"<p><strong>Service Areas:</strong> {areas_esc}</p>")
+        elif formatted_address:
+            html_parts.append(f"<p><strong>Address:</strong> {html_lib.escape(formatted_address)}</p>")
+            if service_areas:
+                html_parts.append(f"<p><strong>Also Serving:</strong> {html_lib.escape(', '.join(service_areas))}</p>")
+
+        if lat is not None and lon is not None:
+            maps_url = f"https://maps.google.com/?q={lat:.6f},{lon:.6f}"
+            html_parts.append(
+                f'<p><strong>Map Pin:</strong> {lat:.5f}, {lon:.5f} '
+                f'<a href="{html_lib.escape(maps_url)}" target="_blank" rel="noopener noreferrer">Get Directions</a></p>'
+            )
+
+        if phone and tel_href:
+            html_parts.append(
+                f'<p><strong>Phone:</strong> <a href="{html_lib.escape(tel_href)}">{html_lib.escape(phone)}</a></p>'
+            )
+        if website_url:
+            html_parts.append(
+                f'<p><strong>Website:</strong> <a href="{html_lib.escape(website_url)}" target="_blank" rel="noopener noreferrer">{html_lib.escape(website_url)}</a></p>'
+            )
+        html_parts.append("</div>")
+
+        hours_list = list(bp.business_hours or bp.hours or [])
+        if hours_list:
+            html_parts.append('<div class="gbp-details-card">')
+            html_parts.append("<h3>Business Hours</h3>")
+            html_parts.append('<ul class="gbp-hours-list">')
+            for h in hours_list:
+                day_label = html_lib.escape(h.day.capitalize())
+                if h.is_closed:
+                    html_parts.append(f"<li><strong>{day_label}:</strong> Closed</li>")
+                else:
+                    opens_s = html_lib.escape(h.opens or "09:00")
+                    closes_s = html_lib.escape(h.closes or "18:00")
+                    html_parts.append(f"<li><strong>{day_label}:</strong> {opens_s} - {closes_s}</li>")
+            html_parts.append("</ul>")
+            html_parts.append("</div>")
+
+        html_parts.append("</div>")
+        sanitized_details_html = validate_and_sanitize_open_design_html("".join(html_parts))
+
+        blocks.append(
+            BlockItem(
+                id="blk_gbp_details",
+                type=BlockType.OPEN_DESIGN_SECTION,
+                is_visible=True,
+                content=OpenDesignSectionContent(
+                    section_id="business-location-hours",
+                    section_tag="section",
+                    css_classes="gbp-overview-section",
+                    styles={"padding": "2.5rem 1.5rem", "background-color": "var(--bg)"},
+                    html_content=sanitized_details_html,
+                    asset_references=[],
+                ).model_dump(exclude_none=True),
+            )
+        )
+
+        # Contact form
+        blocks.append(
+            BlockItem(
+                id="blk_gbp_contact",
+                type=BlockType.CONTACT_FORM,
+                is_visible=True,
+                content=ContactFormContent(
+                    title=f"Message {biz_name}"[:120],
+                    submit_label="Send Inquiry",
+                    fields=["name", "email", "phone", "message"],
+                ).model_dump(exclude_none=True),
+            )
+        )
+
+        # Footer
+        footer_links: list[NavLink] = [NavLink(label="Home", target_url="/")]
+        if tel_href:
+            footer_links.append(NavLink(label="Call Now", target_url=tel_href))
+        if website_url:
+            footer_links.append(NavLink(label="Visit Website", target_url=website_url))
+
+        footer_parts = [f"© {datetime.now(timezone.utc).year} {biz_name}", category_label]
+        if phone:
+            footer_parts.append(phone)
+        footer_text = " • ".join(footer_parts) + ". Powered by RivinityADS"
+
+        blocks.append(
+            BlockItem(
+                id="blk_gbp_footer",
+                type=BlockType.FOOTER,
+                is_visible=True,
+                content=FooterContent(
+                    copyright_text=footer_text[:160],
+                    links=footer_links,
+                ).model_dump(exclude_none=True),
+            )
+        )
+
+        blocks_payload = PageBlocksPayload(schema_version=2, blocks=blocks).model_dump()
+        seo_meta = SeoMeta(
+            meta_title=f"{biz_name} | {category_label}"[:70],
+            meta_description=(desc or f"{biz_name} — {category_label}. {formatted_address or location_chip}")[:160],
+            og_image_url=(public_photo_urls[0]["image_url"] if public_photo_urls else public_logo_url),
+        ).model_dump(exclude_none=True)
+
+        return blocks_payload, seo_meta
+
+    @staticmethod
+    def upsert_public_photo_on_home_page(
+        home_page: WebsitePage,
+        project_name: str,
+        project_slug: str,
+        template_id: str,
+        asset_path: str,
+        caption: str | None = None,
+    ) -> None:
+        """Append a newly uploaded public business photo to the Home page gallery block."""
+        clean_path = asset_path.replace("\\", "/").lstrip("/")
+        if not clean_path.startswith("business/photos/"):
+            return
+
+        public_url = f"/sites/{project_slug}/assets/{clean_path}"
+        blocks_obj = dict(home_page.blocks or {"schema_version": 2, "blocks": []})
+        raw_blocks = list(blocks_obj.get("blocks") or [])
+
+        gallery_idx = next((i for i, b in enumerate(raw_blocks) if b.get("id") == "blk_gbp_gallery" or b.get("type") == "image_gallery"), None)
+        new_image = {
+            "image_url": public_url,
+            "alt_text": f"{project_name} photo",
+            "caption": caption or project_name,
+        }
+
+        if gallery_idx is not None:
+            blk = dict(raw_blocks[gallery_idx])
+            content = dict(blk.get("content") or {})
+            images = list(content.get("images") or [])
+            if not any(img.get("image_url") == public_url for img in images):
+                images.append(new_image)
+            content["images"] = images[:24]
+            blk["content"] = content
+            raw_blocks[gallery_idx] = blk
+        else:
+            gallery_block = {
+                "id": "blk_gbp_gallery",
+                "type": "image_gallery",
+                "is_visible": True,
+                "content": {
+                    "title": f"{project_name} Photos"[:160],
+                    "images": [new_image],
+                },
+            }
+            # Insert right after about block if present, else after hero
+            insert_idx = 1
+            for i, b in enumerate(raw_blocks):
+                if b.get("id") in ("blk_gbp_about", "blk_gbp_hero"):
+                    insert_idx = i + 1
+            raw_blocks.insert(min(insert_idx, len(raw_blocks)), gallery_block)
+
+        if template_id == "modern-storefront-gallery":
+            for i, b in enumerate(raw_blocks):
+                if b.get("type") == "hero":
+                    hero_blk = dict(b)
+                    hero_content = dict(hero_blk.get("content") or {})
+                    if not hero_content.get("background_image_url"):
+                        hero_content["background_image_url"] = public_url
+                        hero_blk["content"] = hero_content
+                        raw_blocks[i] = hero_blk
+                    break
+
+        blocks_obj["schema_version"] = max(2, int(blocks_obj.get("schema_version") or 2))
+        blocks_obj["blocks"] = raw_blocks
+        home_page.blocks = blocks_obj
 
 
 business_profile_service = BusinessProfileService()

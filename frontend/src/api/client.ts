@@ -40,6 +40,8 @@ import type {
   ProjectData,
   BusinessProfileIntake,
   BusinessProfileAudit,
+  StoredAssetMeta,
+  ReverseGeocodeResponse,
   CustomDomainStatusResponse,
   WebmasterToolsConfig,
   AccessibilityAuditReport,
@@ -953,6 +955,7 @@ export const createWebsiteProject = (data: {
   slug: string;
   template_id?: string;
   theme_config?: Partial<ThemeConfig>;
+  business_profile?: BusinessProfileIntake;
 }): Promise<ProjectData> =>
   apiFetch<ProjectData>("/api/v1/website/projects", {
     method: "POST",
@@ -1405,6 +1408,27 @@ export const getBusinessProfile = (
   projectId: number
 ): Promise<{ project_id: number; business_profile: BusinessProfileIntake | null; audit: BusinessProfileAudit | null }> =>
   apiFetch(`/api/v1/website/projects/${projectId}/business-profile`);
+
+export const reverseGeocodeLocation = (
+  lat: number,
+  lon: number
+): Promise<ReverseGeocodeResponse> =>
+  apiFetch<ReverseGeocodeResponse>(
+    `/api/v1/website/geocode/reverse?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`
+  );
+
+export const uploadBusinessProfileAsset = (
+  projectId: number,
+  payload: {
+    kind: "logo" | "photo" | "verification_video";
+    filename: string;
+    content_base64: string;
+  }
+): Promise<{ project_id: number; asset: StoredAssetMeta; business_profile: BusinessProfileIntake }> =>
+  apiFetch(`/api/v1/website/projects/${projectId}/business-profile/assets`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 
 export const getAccessibilityAudit = (
   projectId: number,
