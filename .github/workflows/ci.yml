@@ -194,6 +194,7 @@ jobs:
             backend/tests/test_api/test_targeting_api.py \
             backend/tests/test_api/test_verified_user_gatekeeping.py \
             backend/tests/test_api/test_webhooks.py \
+            backend/tests/test_api/test_website_business_profile_wizard.py \
             --cov=liteads --cov-report=term-missing --cov-report=xml:backend/coverage.xml \
             -v --tb=short
 

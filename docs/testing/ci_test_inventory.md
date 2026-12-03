@@ -7,11 +7,11 @@
 
 ## 1. Summary & Classification Criteria
 
-Previously, [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) executed only 17 backend test modules while 130 additional backend test files were untracked by CI. This inventory classifies **100% of `.py` files under `backend/tests/`** (147 `test_*.py` suites + 5 pytest package/fixture support files = 152 files) and **100% of `.spec.ts` files under `frontend/e2e/`** (4 files) with zero omissions.
+Previously, [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) executed only 17 backend test modules while 130 additional backend test files were untracked by CI. This inventory classifies **100% of `.py` files under `backend/tests/`** (148 `test_*.py` suites + 5 pytest package/fixture support files = 153 files) and **100% of `.spec.ts` files under `frontend/e2e/`** (4 files) with zero omissions.
 
 | Classification | CI Job (`ci.yml`) | Count | Execution Contract |
 |---|---|---:|---|
-| `unit-regression-ci` | `Backend Quality & Regression Gates` (`backend-quality`) | 109 suites | Deterministic SQLite/mocked suites executed on every PR/push to `main` with `--cov=liteads` XML artifact reporting. Suites marked with *(+PG)* also execute live PostgreSQL concurrency/restore tests in `postgres-integration`. |
+| `unit-regression-ci` | `Backend Quality & Regression Gates` (`backend-quality`) | 110 suites | Deterministic SQLite/mocked suites executed on every PR/push to `main` with `--cov=liteads` XML artifact reporting. Suites marked with *(+PG)* also execute live PostgreSQL concurrency/restore tests in `postgres-integration`. |
 | `postgres-integration-ci` | `PostgreSQL Concurrency & Ledger Integration` (`postgres-integration`) | 1 dedicated + 3 cross-listed + CLI | Executed against a real PostgreSQL 15 service container with `postgresql-client` (`pg_dump`/`psql`), Alembic migration-head validation, concurrency ledger audit (`verify_postgres_phase11_concurrency.py`), and two-database encrypted backup/restore verification. |
 | `e2e-browser-ci` | `Playwright Real-Browser E2E Security Quality Gate` (`e2e-browser-quality`) | 3 specs | Executed via `npm run test:e2e:chromium` against headless Chromium and frontend Vite preview/mocked API routes. |
 | `external-or-manual` | Not gated on PR CI (explicitly tracked) | 38 suites (37 backend + 1 frontend) | Suites requiring a live Redis daemon, a live seeded API server, or legacy phase assertions superseded by later hardened security/routing/migration behavior. Each entry records an explicit reason and owner/remediation path. |
@@ -19,7 +19,7 @@ Previously, [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) execute
 
 ---
 
-## 2. `unit-regression-ci` (109 Backend Test Suites)
+## 2. `unit-regression-ci` (110 Backend Test Suites)
 
 Every module below is executed in `Backend Quality & Regression Gates` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
@@ -68,7 +68,7 @@ Every module below is executed in `Backend Quality & Regression Gates` in [`.git
 - `backend/tests/test_ad_server/test_tools.py` — Conversational builder tool execution unit tests.
 - `backend/tests/test_ad_server/test_user_profile.py` — User affinity profile decay and retrieval tests.
 
-### 2.5 `backend/tests/test_api/` (72 suites)
+### 2.5 `backend/tests/test_api/` (73 suites)
 - `backend/tests/test_api/test_api_keys.py` — Hashed publisher API key creation/revocation API tests.
 - `backend/tests/test_api/test_auth_email_step1.py` — Registration email verification setup tests.
 - `backend/tests/test_api/test_creative_format_validation.py` — Creative payload & asset format validation API tests.
@@ -141,6 +141,7 @@ Every module below is executed in `Backend Quality & Regression Gates` in [`.git
 - `backend/tests/test_api/test_targeting_api.py` — Campaign targeting CRUD API & ownership checks.
 - `backend/tests/test_api/test_verified_user_gatekeeping.py` — Unverified account refresh/endpoint gatekeeping tests.
 - `backend/tests/test_api/test_webhooks.py` — Outbound signed webhook registration & delivery tests.
+- `backend/tests/test_api/test_website_business_profile_wizard.py` — Business profile onboarding wizard persistence, validation, geolocation, and asset security tests.
 
 ---
 
