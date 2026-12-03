@@ -12,7 +12,7 @@ Previously, [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) execute
 | Classification | CI Job (`ci.yml`) | Count | Execution Contract |
 |---|---|---:|---|
 | `unit-regression-ci` | `Backend Quality & Regression Gates` (`backend-quality`) | 109 suites | Deterministic SQLite/mocked suites executed on every PR/push to `main` with `--cov=liteads` XML artifact reporting. Suites marked with *(+PG)* also execute live PostgreSQL concurrency/restore tests in `postgres-integration`. |
-| `postgres-integration-ci` | `PostgreSQL Concurrency & Ledger Integration` (`postgres-integration`) | 1 dedicated + 3 cross-listed + CLI | Executed against a real PostgreSQL 15 service container with `postgresql-client` (`pg_dump`/`psql`), Alembic migration-head validation, concurrency ledger audit (`verify_postgres_phase11_concurrency.py`), and two-database encrypted backup/restore verification. |
+| `postgres-integration-ci` | `PostgreSQL Concurrency & Ledger Integration` (`postgres-integration`) | 2 dedicated + 3 cross-listed + CLI | Executed against a real PostgreSQL 15 service container with `postgresql-client` (`pg_dump`/`psql`), Alembic migration-head validation, concurrency ledger audit (`verify_postgres_phase11_concurrency.py`), opening-balance migration verification (`test_advertiser_opening_balance_migration.py`), and two-database encrypted backup/restore verification. |
 | `e2e-browser-ci` | `Playwright Real-Browser E2E Security Quality Gate` (`e2e-browser-quality`) | 3 specs | Executed via `npm run test:e2e:chromium` against headless Chromium and frontend Vite preview/mocked API routes. |
 | `external-or-manual` | Not gated on PR CI (explicitly tracked) | 38 suites (37 backend + 1 frontend) | Suites requiring a live Redis daemon, a live seeded API server, or legacy phase assertions superseded by later hardened security/routing/migration behavior. Each entry records an explicit reason and owner/remediation path. |
 | `support-infrastructure` | Imported automatically by `pytest` | 5 files | Package markers (`__init__.py`) and shared async SQLite/app fixtures (`conftest.py`). |
@@ -154,7 +154,8 @@ Executed in the `PostgreSQL Concurrency & Ledger Integration` (`postgres-integra
 | `backend/tests/test_scripts/test_backup_restore.py` (`test_live_postgresql_two_database_integration`) | Real `pg_dump` encrypted archive creation from migrated `liteads` DB -> real `psql` restore into `liteads_restore_target` -> post-restore Alembic head & financial ledger reconciliation verification. |
 | `backend/tests/test_api/test_phase1_financial_integrity.py` | Exercises its `pg_engine` PostgreSQL ledger concurrency test alongside unit checks against live PostgreSQL 15. |
 | `backend/tests/test_api/test_phase5_financial_pipeline.py` | Exercises its `pg_engine` PostgreSQL financial pipeline concurrency test against live PostgreSQL 15. |
-| `backend/scripts/verify_postgres_phase11_concurrency.py` | Loads `backend/scripts/init_db.sql` into disposable `liteads_phase11_pg_audit_db`, runs clean Alembic upgrade to authoritative head (`x3y4z5a6b7c8`), verifies geo unique constraint, wallet concurrency, payout locking, and rollback. |
+| `backend/tests/test_scripts/test_advertiser_opening_balance_migration.py` | Verification suite for canonical Alembic migration `z5a6b7c8d9e0` (opening-balance backfill, partial-history reconciliation, `Numeric(12,6)` chunking, non-destructive `downgrade()`, and live PostgreSQL 15 upgrade/re-upgrade check). |
+| `backend/scripts/verify_postgres_phase11_concurrency.py` | Loads `backend/scripts/init_db.sql` into disposable `liteads_phase11_pg_audit_db`, runs clean Alembic upgrade to authoritative head (`z5a6b7c8d9e0`), verifies geo unique constraint, wallet concurrency, payout locking, and rollback. |
 
 ---
 
