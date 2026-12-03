@@ -1,10 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  BusinessLocationSource,
+  BusinessLocationType,
   BusinessProfileIntake,
   BusinessProfileAudit,
+  BusinessVerificationMethod,
+  BusinessVerificationStatus,
   DayHours,
-  ServiceProductItem,
   FAQItem,
+  GeoCoordinates,
+  ServiceProductItem,
+  StoredAssetMeta,
 } from "../../types";
 import { submitBusinessIntake } from "../../api/client";
 
@@ -12,29 +18,36 @@ interface BusinessQuestionnaireModalProps {
   isOpen: boolean;
   projectId: number;
   projectName: string;
+  initialProfile?: BusinessProfileIntake | null;
   onClose: () => void;
   onComplete: (audit: BusinessProfileAudit, pageCount: number) => void;
 }
 
 const CATEGORY_OPTIONS = [
   { value: "local_service", label: "Local Services (General)" },
-  { value: "restaurant", label: "Restaurant / Dining" },
+  { value: "retail_store", label: "Retail Store" },
+  { value: "restaurant", label: "Restaurant / Cafe" },
   { value: "cafe", label: "Cafe / Bakery" },
-  { value: "retail_store", label: "Retail / Shop" },
   { value: "grocery", label: "Grocery / Supermarket" },
-  { value: "health_clinic", label: "Medical / Health Clinic" },
+  { value: "health_clinic", label: "Healthcare & Clinic" },
   { value: "dental_clinic", label: "Dental Clinic" },
   { value: "pharmacy", label: "Pharmacy / Chemist" },
+  { value: "home_services", label: "Home Services" },
   { value: "plumber", label: "Plumbing Services" },
   { value: "electrician", label: "Electrical Services" },
   { value: "contractor", label: "Construction & Contractor" },
+  { value: "automotive", label: "Automotive" },
   { value: "auto_repair", label: "Automotive & Vehicle Repair" },
   { value: "salon_spa", label: "Salon & Spa" },
   { value: "gym_fitness", label: "Gym & Fitness Studio" },
-  { value: "coaching_education", label: "Coaching & Education" },
+  { value: "coaching_education", label: "Education & Coaching" },
+  { value: "it_software", label: "IT & Software" },
+  { value: "travel_transport", label: "Travel & Transport" },
+  { value: "financial_services", label: "Financial Services" },
   { value: "legal_accounting", label: "Legal & Accounting Services" },
-  { value: "real_estate", label: "Real Estate & Housing" },
+  { value: "real_estate", label: "Real Estate" },
   { value: "tech_agency", label: "Technology & Digital Agency" },
+  { value: "other", label: "Other (Custom Category)" },
 ];
 
 const DEFAULT_DAYS = [
@@ -51,6 +64,7 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
   isOpen,
   projectId,
   projectName,
+  initialProfile,
   onClose,
   onComplete,
 }) => {
@@ -62,13 +76,18 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
   const [businessName, setBusinessName] = useState(projectName);
   const [legalName, setLegalName] = useState("");
   const [category, setCategory] = useState("local_service");
+  const [customCategory, setCustomCategory] = useState("");
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
   const [primaryLang, setPrimaryLang] = useState("en");
   const [includeHindi, setIncludeHindi] = useState(false);
 
-  // NAP
+  // NAP & Location
+  const [locationType, setLocationType] = useState<BusinessLocationType>("physical_address");
+  const [locationSource, setLocationSource] = useState<BusinessLocationSource>("manual");
+  const [geoCoordinates, setGeoCoordinates] = useState<GeoCoordinates | null>(null);
   const [phone, setPhone] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
   const [email, setEmail] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [city, setCity] = useState("");
@@ -77,6 +96,14 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
   const [country, setCountry] = useState("IN");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [serviceCities, setServiceCities] = useState("");
+
+  // Media & Verification state (preserved from onboarding wizard)
+  const [logoAsset, setLogoAsset] = useState<StoredAssetMeta | null>(null);
+  const [photoAssets, setPhotoAssets] = useState<StoredAssetMeta[]>([]);
+  const [verificationMethod, setVerificationMethod] = useState<BusinessVerificationMethod | "">("");
+  const [verificationProofAsset, setVerificationProofAsset] = useState<StoredAssetMeta | null>(null);
+  const [verificationContact, setVerificationContact] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState<BusinessVerificationStatus>("unverified");
 
   // Hours
   const [hours, setHours] = useState<DayHours[]>(
@@ -99,6 +126,78 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
   // Consent
   const [factualDeclaration, setFactualDeclaration] = useState(true);
   const [adMonetizationOptIn, setAdMonetizationOptIn] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep(1);
+    setError(null);
+    const bp = initialProfile;
+    const nap = bp?.address || bp?.nap || {};
+    setBusinessName(bp?.business_name || projectName);
+    setLegalName(bp?.legal_name || "");
+    setCategory(bp?.business_category || bp?.category || "local_service");
+    setCustomCategory(bp?.business_category_custom || "");
+    setTagline(bp?.tagline || "");
+    setDescription((bp?.business_description || bp?.description || "").slice(0, 750));
+    const langs = bp?.languages || ["en"];
+    setPrimaryLang(langs[0] || "en");
+    setIncludeHindi(langs.includes("hi"));
+
+    setLocationType(bp?.location_type || "physical_address");
+    setLocationSource(bp?.location_source || "manual");
+    const coords =
+      bp?.geo_coordinates ||
+      (nap.latitude != null && nap.longitude != null
+        ? { latitude: nap.latitude, longitude: nap.longitude }
+        : null);
+    setGeoCoordinates(coords);
+
+    setPhone(bp?.phone || nap.phone || "");
+    setWebsiteUrl(bp?.website_url || "");
+    setEmail(nap.email || "");
+    setStreetAddress(nap.street_address || "");
+    setCity(nap.city || "");
+    setStateRegion(nap.state_region || "");
+    setPostalCode(nap.postal_code || "");
+    setCountry(nap.country || "IN");
+    setWhatsappNumber(bp?.whatsapp_number || "");
+    const areas = bp?.service_areas?.length ? bp.service_areas : bp?.service_area_cities || [];
+    setServiceCities(areas.join(", "));
+
+    setLogoAsset(bp?.logo_asset || null);
+    setPhotoAssets(bp?.photo_assets || []);
+    setVerificationMethod(bp?.verification_method || "");
+    setVerificationProofAsset(bp?.verification_proof_asset || null);
+    setVerificationContact(bp?.verification_contact || "");
+    setVerificationStatus(bp?.verification_status || "unverified");
+
+    const sourceHours = bp?.business_hours?.length ? bp.business_hours : bp?.hours || [];
+    if (sourceHours.length > 0) {
+      const mapByDay = new Map(sourceHours.map((h) => [h.day, h]));
+      setHours(
+        DEFAULT_DAYS.map((d) => {
+          const found = mapByDay.get(d);
+          return (
+            found || {
+              day: d,
+              opens: d === "sunday" ? "" : "09:00",
+              closes: d === "sunday" ? "" : "20:00",
+              is_closed: d === "sunday",
+            }
+          );
+        })
+      );
+    }
+
+    if (bp?.services_or_products && bp.services_or_products.length > 0) {
+      setServices(bp.services_or_products);
+    } else {
+      setServices([{ name: "", description: "", price: undefined, currency: "INR" }]);
+    }
+    setFaqs(bp?.faqs || []);
+    setFactualDeclaration(bp?.factual_declaration ?? true);
+    setAdMonetizationOptIn(bp?.ad_monetization_opt_in ?? false);
+  }, [isOpen, initialProfile, projectName]);
 
   if (!isOpen) return null;
 
@@ -174,25 +273,48 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
       (f) => f.question.trim().length > 0 && f.answer.trim().length > 0
     );
 
+    const napPayload = {
+      phone: phone.trim() || undefined,
+      email: email.trim() || undefined,
+      street_address: streetAddress.trim() || undefined,
+      city: city.trim() || undefined,
+      state_region: stateRegion.trim() || undefined,
+      postal_code: postalCode.trim() || undefined,
+      country,
+      latitude: geoCoordinates?.latitude ?? undefined,
+      longitude: geoCoordinates?.longitude ?? undefined,
+    };
+    const filteredHours = hours.filter((h) => h.is_closed || (h.opens && h.closes));
+    const trimmedDesc = description.trim().slice(0, 750) || undefined;
+
     const intakePayload: BusinessProfileIntake = {
       business_name: businessName.trim(),
       legal_name: legalName.trim() || undefined,
       category,
+      business_category: category,
+      business_category_custom: category === "other" ? customCategory.trim() || undefined : undefined,
       tagline: tagline.trim() || undefined,
-      description: description.trim() || undefined,
-      nap: {
-        phone: phone.trim() || undefined,
-        email: email.trim() || undefined,
-        street_address: streetAddress.trim() || undefined,
-        city: city.trim() || undefined,
-        state_region: stateRegion.trim() || undefined,
-        postal_code: postalCode.trim() || undefined,
-        country,
-      },
+      description: trimmedDesc,
+      business_description: trimmedDesc,
+      location_type: locationType,
+      location_source: locationSource,
+      nap: napPayload,
+      address: napPayload,
       service_area_cities: cleanedCities,
-      hours: hours.filter((h) => h.is_closed || (h.opens && h.closes)),
+      service_areas: cleanedCities,
+      geo_coordinates: geoCoordinates,
+      phone: phone.trim() || undefined,
+      website_url: websiteUrl.trim() || undefined,
+      hours: filteredHours,
+      business_hours: filteredHours,
       services_or_products: validServices,
       languages,
+      logo_asset: logoAsset,
+      photo_assets: photoAssets,
+      verification_method: verificationMethod || undefined,
+      verification_proof_asset: verificationProofAsset,
+      verification_contact: verificationContact.trim() || undefined,
+      verification_status: verificationStatus,
       whatsapp_number: whatsappNumber.trim() || undefined,
       faqs: validFaqs,
       factual_declaration: factualDeclaration,
@@ -284,6 +406,15 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
                     </option>
                   ))}
                 </select>
+                {category === "other" && (
+                  <input
+                    type="text"
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Custom business category"
+                    className="w-full mt-2 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                )}
               </div>
 
               <div>
@@ -300,17 +431,38 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  About the Business / Description
-                </label>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-sm font-medium text-gray-700">
+                    About the Business / Description
+                  </label>
+                  <span className="text-xs text-gray-500">{description.length} / 750 characters</span>
+                </div>
                 <textarea
                   rows={3}
+                  maxLength={750}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => setDescription(e.target.value.slice(0, 750))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                   placeholder="Describe your history, specialties, and operating ethos accurately."
                 />
               </div>
+
+              {(logoAsset || photoAssets.length > 0 || verificationMethod || verificationStatus !== "unverified") && (
+                <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs space-y-1">
+                  <div className="font-semibold text-gray-700">Onboarding Media &amp; Verification Status</div>
+                  <div>
+                    Verification Status:{" "}
+                    <span className="font-semibold uppercase">{verificationStatus}</span>
+                    {verificationMethod ? ` (${verificationMethod})` : ""}
+                    {verificationContact ? ` — ${verificationContact}` : ""}
+                  </div>
+                  {logoAsset && <div>Logo Asset: {logoAsset.filename || logoAsset.path}</div>}
+                  {photoAssets.length > 0 && <div>Business Photos Attached: {photoAssets.length}</div>}
+                  {verificationProofAsset && (
+                    <div>Verification Proof File: {verificationProofAsset.filename || verificationProofAsset.path}</div>
+                  )}
+                </div>
+              )}
 
               <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
                 <div>
@@ -359,15 +511,39 @@ export const BusinessQuestionnaireModal: React.FC<BusinessQuestionnaireModalProp
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  placeholder="contact@business.com"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    placeholder="contact@business.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Existing Website URL</label>
+                  <input
+                    type="url"
+                    value={websiteUrl}
+                    onChange={(e) => setWebsiteUrl(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                    placeholder="https://example.com"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-gray-600 bg-gray-50 p-2 rounded-lg">
+                <span>
+                  Location Mode: <strong className="capitalize">{locationType.replace("_", " ")}</strong> (Source:{" "}
+                  <strong>{locationSource}</strong>)
+                </span>
+                {geoCoordinates && (
+                  <span>
+                    Pin: {geoCoordinates.latitude.toFixed(5)}, {geoCoordinates.longitude.toFixed(5)}
+                  </span>
+                )}
               </div>
 
               <div>

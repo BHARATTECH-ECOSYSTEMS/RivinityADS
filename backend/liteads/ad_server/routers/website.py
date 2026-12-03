@@ -5,14 +5,16 @@ import copy
 from datetime import datetime, timezone
 import json
 import secrets
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel
+import httpx
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 from liteads.ad_server.routers.website_public import create_preview_token
 from liteads.ad_server.services.website_cache import website_cache
@@ -56,6 +58,8 @@ from liteads.schemas.business_profile import (
     CustomDomainConfigureRequest,
     CustomDomainStatusResponse,
     GeoReadinessReport,
+    ReverseGeocodeResponse,
+    StoredAssetMeta,
     WebmasterToolsConfig,
 )
 from liteads.ad_server.services.business_profile_service import business_profile_service
@@ -99,6 +103,13 @@ router = APIRouter(
 
 
 # ── Ownership & Access Guards ──────────────────────────────────────────────
+
+def _project_published_url(project: WebsiteProject) -> str | None:
+    """Return canonical shareable public landing page path when project is published."""
+    if project.status == WebsiteStatus.PUBLISHED:
+        return f"/sites/{project.slug}"
+    return None
+
 
 async def _get_project_with_access(
     project_id: int,
@@ -250,6 +261,12 @@ async def create_project(
         if v:
             theme_data[k] = v
 
+    bp_dict: dict[str, Any] | None = None
+    if payload.business_profile is not None:
+        bp_dict = payload.business_profile.model_dump(mode="json")
+        if payload.business_profile.logo_url and not payload_theme.get("logo_url"):
+            theme_data["logo_url"] = payload.business_profile.logo_url
+
     project = WebsiteProject(
         owner_user_id=user.id,
         name=payload.name,
@@ -257,61 +274,81 @@ async def create_project(
         template_id=template.id,
         theme_config=theme_data,
         status=WebsiteStatus.DRAFT,
+        business_profile=bp_dict,
     )
     session.add(project)
     await session.flush()
 
-    # 4. Deep-copy default pages and blocks from template
-    default_pages = template.default_pages or []
-    if not default_pages:
-        # Fallback default home page
-        default_hero_block = {
-            "id": "blk_hero_init",
-            "type": "hero",
-            "is_visible": True,
-            "content": {
-                "headline": f"Welcome to {payload.name}",
-                "subheadline": "We provide exceptional services to our valued clients.",
-                "alignment": "center",
-            },
-        }
+    # 4. Build initial pages and blocks
+    if payload.business_profile is not None:
+        gbp_blocks, gbp_seo = business_profile_service.build_business_landing_home_blocks(
+            project_name=payload.name,
+            project_slug=payload.slug,
+            template_id=template.id,
+            bp=payload.business_profile,
+        )
         home_page = WebsitePage(
             project_id=project.id,
             title="Home",
             slug="",
             is_home=True,
             order_index=0,
-            seo_meta={"meta_title": payload.name, "meta_description": f"Welcome to {payload.name}"},
-            blocks={"schema_version": 2, "blocks": [default_hero_block]},
+            seo_meta=gbp_seo,
+            blocks=gbp_blocks,
         )
         session.add(home_page)
     else:
-        for idx, page_def in enumerate(default_pages):
-            p_is_home = page_def.get("is_home", idx == 0)
-            p_slug = "" if p_is_home else page_def.get("slug", f"page-{idx}")
-            p_title = page_def.get("title", "Home" if p_is_home else f"Page {idx}")
-            p_blocks = copy.deepcopy(page_def.get("blocks", {"schema_version": 2, "blocks": []}))
-            if template.id == "business_services" and p_is_home:
-                for block in p_blocks.get("blocks", []):
-                    if block.get("type") == "hero":
-                        block.setdefault("content", {})["headline"] = f"Welcome to {payload.name}"
-                        break
-            p_seo = copy.deepcopy(page_def.get("seo_meta", {}))
-            if not p_seo.get("meta_title"):
-                p_seo["meta_title"] = payload.name
-            if not p_seo.get("meta_description"):
-                p_seo["meta_description"] = f"Welcome to {payload.name}"
-
-            page = WebsitePage(
+        default_pages = template.default_pages or []
+        if not default_pages:
+            # Fallback default home page
+            default_hero_block = {
+                "id": "blk_hero_init",
+                "type": "hero",
+                "is_visible": True,
+                "content": {
+                    "headline": f"Welcome to {payload.name}",
+                    "subheadline": "We provide exceptional services to our valued clients.",
+                    "alignment": "center",
+                },
+            }
+            home_page = WebsitePage(
                 project_id=project.id,
-                title=p_title,
-                slug=p_slug,
-                is_home=p_is_home,
-                order_index=page_def.get("order_index", idx),
-                seo_meta=p_seo,
-                blocks=p_blocks,
+                title="Home",
+                slug="",
+                is_home=True,
+                order_index=0,
+                seo_meta={"meta_title": payload.name, "meta_description": f"Welcome to {payload.name}"},
+                blocks={"schema_version": 2, "blocks": [default_hero_block]},
             )
-            session.add(page)
+            session.add(home_page)
+        else:
+            for idx, page_def in enumerate(default_pages):
+                p_is_home = page_def.get("is_home", idx == 0)
+                p_slug = "" if p_is_home else page_def.get("slug", f"page-{idx}")
+                p_title = page_def.get("title", "Home" if p_is_home else f"Page {idx}")
+                p_blocks = copy.deepcopy(page_def.get("blocks", {"schema_version": 2, "blocks": []}))
+                if template.id == "business_services" and p_is_home:
+                    for block in p_blocks.get("blocks", []):
+                        if block.get("type") == "hero":
+                            block_content = block.setdefault("content", {})
+                            block_content["headline"] = f"Welcome to {payload.name}"
+                            break
+                p_seo = copy.deepcopy(page_def.get("seo_meta", {}))
+                if not p_seo.get("meta_title"):
+                    p_seo["meta_title"] = payload.name
+                if not p_seo.get("meta_description"):
+                    p_seo["meta_description"] = f"Welcome to {payload.name}"
+
+                page = WebsitePage(
+                    project_id=project.id,
+                    title=p_title,
+                    slug=p_slug,
+                    is_home=p_is_home,
+                    order_index=page_def.get("order_index", idx),
+                    seo_meta=p_seo,
+                    blocks=p_blocks,
+                )
+                session.add(page)
 
     try:
         await session.commit()
@@ -331,12 +368,16 @@ async def create_project(
         name=project.name,
         slug=project.slug,
         custom_domain=project.custom_domain,
+        custom_domain_status=project.custom_domain_status,
         template_id=project.template_id,
         theme_config=project.theme_config,
         status=project.status,
         monetization_status=project.monetization_status,
         current_published_version_id=project.current_published_version_id,
         is_deleted=project.is_deleted,
+        business_profile=project.business_profile,
+        webmaster_tools=project.webmaster_tools or {},
+        primary_language=project.primary_language,
         created_at=project.created_at,
         updated_at=project.updated_at,
         pages=[
@@ -384,6 +425,7 @@ async def list_projects(
             monetization_status=p.monetization_status,
             is_deleted=p.is_deleted,
             current_published_version_id=p.current_published_version_id,
+            published_url=_project_published_url(p),
             created_at=p.created_at,
             updated_at=p.updated_at,
             page_count=len(p.pages),
@@ -408,12 +450,17 @@ async def get_project(
         name=project.name,
         slug=project.slug,
         custom_domain=project.custom_domain,
+        custom_domain_status=project.custom_domain_status,
         template_id=project.template_id,
         theme_config=project.theme_config,
         status=project.status,
         monetization_status=project.monetization_status,
         current_published_version_id=project.current_published_version_id,
+        published_url=_project_published_url(project),
         is_deleted=project.is_deleted,
+        business_profile=project.business_profile,
+        webmaster_tools=project.webmaster_tools or {},
+        primary_language=project.primary_language,
         created_at=project.created_at,
         updated_at=project.updated_at,
         pages=[
@@ -474,12 +521,16 @@ async def update_project(
         name=project.name,
         slug=project.slug,
         custom_domain=project.custom_domain,
+        custom_domain_status=project.custom_domain_status,
         template_id=project.template_id,
         theme_config=project.theme_config,
         status=project.status,
         monetization_status=project.monetization_status,
         current_published_version_id=project.current_published_version_id,
         is_deleted=project.is_deleted,
+        business_profile=project.business_profile,
+        webmaster_tools=project.webmaster_tools or {},
+        primary_language=project.primary_language,
         created_at=project.created_at,
         updated_at=project.updated_at,
         pages=pages_summary,
@@ -1228,12 +1279,16 @@ async def link_project_publisher(
         name=project.name,
         slug=project.slug,
         custom_domain=project.custom_domain,
+        custom_domain_status=project.custom_domain_status,
         template_id=project.template_id,
         theme_config=project.theme_config,
         status=project.status,
         monetization_status=project.monetization_status,
         current_published_version_id=project.current_published_version_id,
         is_deleted=project.is_deleted,
+        business_profile=project.business_profile,
+        webmaster_tools=project.webmaster_tools or {},
+        primary_language=project.primary_language,
         created_at=project.created_at,
         updated_at=project.updated_at,
         pages=pages_summary,
@@ -1757,6 +1812,155 @@ async def submit_business_intake(
         "audit": audit.model_dump(),
         "page_count": page_count,
         "message": "Business profile intake recorded and draft pages generated successfully.",
+    }
+
+
+class BusinessAssetUploadRequest(BaseModel):
+    kind: Literal["logo", "photo", "verification_video"]
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1)
+
+
+@router.get(
+    "/geocode/reverse",
+    response_model=ReverseGeocodeResponse,
+    summary="Best-effort reverse geocoding for browser-detected coordinates",
+)
+async def reverse_geocode_coordinates(
+    lat: Annotated[float, Query(ge=-90.0, le=90.0)],
+    lon: Annotated[float, Query(ge=-180.0, le=180.0)],
+    _user: User = Depends(verified_user),
+) -> ReverseGeocodeResponse:
+    """Resolve latitude/longitude to address fields with graceful offline/timeout fallback."""
+    url = "https://nominatim.openstreetmap.org/reverse"
+    params = {"format": "jsonv2", "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "addressdetails": "1"}
+    headers = {"User-Agent": "RivinityADS-WebsiteBuilder/1.0"}
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client_http:
+            resp = await client_http.get(url, params=params, headers=headers)
+        if resp.status_code != 200:
+            return ReverseGeocodeResponse(resolved=False, latitude=lat, longitude=lon)
+        data = resp.json()
+        addr = data.get("address") or {}
+        house = addr.get("house_number") or ""
+        road = addr.get("road") or addr.get("pedestrian") or addr.get("neighbourhood") or ""
+        suburb = addr.get("suburb") or ""
+        street_parts = [p for p in [f"{house} {road}".strip(), suburb] if p]
+        street_address = ", ".join(street_parts) if street_parts else None
+        city = (
+            addr.get("city")
+            or addr.get("town")
+            or addr.get("village")
+            or addr.get("municipality")
+            or addr.get("county")
+        )
+        state_region = addr.get("state") or addr.get("region")
+        postal_code = addr.get("postcode")
+        country_code = (addr.get("country_code") or "").upper() or None
+        resolved = bool(street_address or city or state_region or postal_code)
+        return ReverseGeocodeResponse(
+            resolved=resolved,
+            latitude=lat,
+            longitude=lon,
+            street_address=street_address,
+            city=city,
+            state_region=state_region,
+            postal_code=postal_code,
+            country=country_code[:3] if country_code else None,
+            display_name=data.get("display_name"),
+        )
+    except Exception as exc:
+        logger.debug("Reverse geocode fallback", error=str(exc))
+        return ReverseGeocodeResponse(resolved=False, latitude=lat, longitude=lon)
+
+
+@router.post(
+    "/projects/{project_id}/business-profile/assets",
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload logo, business photo, or private verification video for a website project",
+)
+async def upload_business_profile_asset(
+    project_id: int,
+    payload: BusinessAssetUploadRequest,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Authenticate tenant ownership, validate file safely, store via website_storage, and update business_profile."""
+    project = await _get_project_with_access(project_id, user, session)
+
+    try:
+        content_bytes = base64.b64decode(payload.content_base64, validate=True)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid base64 payload")
+
+    try:
+        meta = website_storage.save_business_asset(
+            owner_user_id=project.owner_user_id,
+            project_id=project.id,
+            kind=payload.kind,
+            filename=payload.filename,
+            content=content_bytes,
+        )
+    except PathTraversalError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except SymlinkEscapeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except InvalidFileTypeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except StorageQuotaExceededError as e:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(e))
+
+    asset_obj = StoredAssetMeta(**meta)
+    bp_dict = copy.deepcopy(project.business_profile) if isinstance(project.business_profile, dict) else {
+        "business_name": project.name,
+        "category": "local_service",
+    }
+
+    if payload.kind == "logo":
+        bp_dict["logo_asset"] = asset_obj.model_dump(mode="json")
+        public_logo_url = f"/sites/{project.slug}/assets/{asset_obj.path}"
+        bp_dict["logo_url"] = public_logo_url
+        theme_copy = dict(project.theme_config or {})
+        theme_copy["logo_url"] = public_logo_url
+        project.theme_config = theme_copy
+        flag_modified(project, "theme_config")
+        home_page = next((p for p in project.pages if p.is_home or p.slug == ""), None)
+        if home_page is not None:
+            seo_copy = dict(home_page.seo_meta or {})
+            if not seo_copy.get("og_image_url"):
+                seo_copy["og_image_url"] = public_logo_url
+                home_page.seo_meta = seo_copy
+                flag_modified(home_page, "seo_meta")
+    elif payload.kind == "photo":
+        photos = list(bp_dict.get("photo_assets") or [])
+        photos.append(asset_obj.model_dump(mode="json"))
+        bp_dict["photo_assets"] = photos[:20]
+        home_page = next((p for p in project.pages if p.is_home or p.slug == ""), None)
+        if home_page is not None:
+            business_profile_service.upsert_public_photo_on_home_page(
+                home_page=home_page,
+                project_name=project.name,
+                project_slug=project.slug,
+                template_id=project.template_id,
+                asset_path=asset_obj.path,
+                caption=asset_obj.filename,
+            )
+            flag_modified(home_page, "blocks")
+    elif payload.kind == "verification_video":
+        bp_dict["verification_proof_asset"] = asset_obj.model_dump(mode="json")
+        bp_dict["verification_method"] = bp_dict.get("verification_method") or "video"
+        bp_dict["verification_status"] = "pending_review"
+
+    validated_bp = BusinessProfileIntake(**bp_dict)
+    project.business_profile = validated_bp.model_dump(mode="json")
+    flag_modified(project, "business_profile")
+    await session.commit()
+    await session.refresh(project)
+
+    return {
+        "project_id": project.id,
+        "asset": asset_obj.model_dump(mode="json"),
+        "business_profile": project.business_profile,
     }
 
 

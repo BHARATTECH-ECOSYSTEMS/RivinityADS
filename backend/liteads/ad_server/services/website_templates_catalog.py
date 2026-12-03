@@ -1287,6 +1287,251 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
             }
         ],
     },
+    # Google Business Profile-inspired Landing Page Templates
+    {
+        "id": "local-business-spotlight",
+        "name": "Local Business Spotlight",
+        "description": "Balanced neighborhood profile with centered hero, overview, storefront gallery, map directions, and weekly hours.",
+        "category": "Business Profile & Local",
+        "badge": "Recommended",
+        "thumbnail_url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' fill='%23ffffff'><rect width='320' height='200' fill='%23ffffff'/><rect x='20' y='16' width='280' height='58' rx='8' fill='%23eff6ff'/><rect x='90' y='28' width='140' height='14' rx='3' fill='%231a73e8'/><rect x='110' y='50' width='100' height='16' rx='4' fill='%231a73e8'/><rect x='20' y='86' width='132' height='48' rx='6' fill='%23f8fafc' stroke='%23e2e8f0'/><rect x='168' y='86' width='132' height='48' rx='6' fill='%23f8fafc' stroke='%23e2e8f0'/><rect x='20' y='146' width='280' height='36' rx='6' fill='%230f172a'/></svg>",
+        "order_index": 17,
+        "is_active": True,
+        "default_theme_config": {
+            "primary_color": "#1a73e8",
+            "secondary_color": "#475569",
+            "background_color": "#ffffff",
+            "text_color": "#0f172a",
+            "font_family": "Inter",
+            "border_radius": "10px",
+        },
+        "default_pages": [
+            {
+                "title": "Home",
+                "slug": "",
+                "is_home": True,
+                "order_index": 0,
+                "seo_meta": {
+                    "meta_title": "Local Business Spotlight",
+                    "meta_description": "Verified business details, hours, directions, and direct contact.",
+                },
+                "blocks": {
+                    "schema_version": 2,
+                    "blocks": [
+                        {
+                            "id": "blk_lbs_hero",
+                            "type": "hero",
+                            "is_visible": True,
+                            "content": {
+                                "headline": "Local Business Spotlight",
+                                "subheadline": "Trusted local service with clear hours, verified contact details, and easy directions.",
+                                "alignment": "center",
+                                "cta_button": {"label": "Call Now", "target_url": "#contact-us", "style": "primary"},
+                            },
+                        },
+                        {
+                            "id": "blk_lbs_about",
+                            "type": "text_section",
+                            "is_visible": True,
+                            "content": {
+                                "heading": "About Us",
+                                "body": "Share your story, services, and what makes your local business unique.",
+                            },
+                        },
+                        {
+                            "id": "blk_lbs_footer",
+                            "type": "footer",
+                            "is_visible": True,
+                            "content": {"copyright_text": "© 2026 Powered by RivinityADS"},
+                        },
+                    ],
+                },
+            }
+        ],
+    },
+    {
+        "id": "service-booking-pro",
+        "name": "Service & Booking Pro",
+        "description": "High-clarity layout tailored for clinics, salons, repair experts, and appointment-driven businesses.",
+        "category": "Business Profile & Local",
+        "badge": "Popular",
+        "thumbnail_url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' fill='%23f8fafc'><rect width='320' height='200' fill='%23f8fafc'/><rect x='20' y='16' width='280' height='56' rx='8' fill='%230f766e'/><rect x='36' y='28' width='150' height='14' rx='3' fill='%23ffffff'/><rect x='36' y='48' width='80' height='14' rx='4' fill='%2399f6e4'/><rect x='20' y='84' width='180' height='96' rx='6' fill='%23ffffff' stroke='%23cbd5e1'/><rect x='212' y='84' width='88' height='96' rx='6' fill='%23ffffff' stroke='%230f766e'/></svg>",
+        "order_index": 18,
+        "is_active": True,
+        "default_theme_config": {
+            "primary_color": "#0f766e",
+            "secondary_color": "#334155",
+            "background_color": "#f8fafc",
+            "text_color": "#0f172a",
+            "font_family": "Plus Jakarta Sans",
+            "border_radius": "12px",
+        },
+        "default_pages": [
+            {
+                "title": "Home",
+                "slug": "",
+                "is_home": True,
+                "order_index": 0,
+                "seo_meta": {
+                    "meta_title": "Service & Booking Pro",
+                    "meta_description": "Book appointments, view weekly hours, and connect directly.",
+                },
+                "blocks": {
+                    "schema_version": 2,
+                    "blocks": [
+                        {
+                            "id": "blk_sbp_hero",
+                            "type": "hero",
+                            "is_visible": True,
+                            "content": {
+                                "headline": "Service & Booking Pro",
+                                "subheadline": "Fast appointments, transparent service areas, and instant phone contact.",
+                                "alignment": "left",
+                                "cta_button": {"label": "Call to Book", "target_url": "#contact-us", "style": "primary"},
+                            },
+                        },
+                        {
+                            "id": "blk_sbp_about",
+                            "type": "text_section",
+                            "is_visible": True,
+                            "content": {
+                                "heading": "Our Services",
+                                "body": "Reliable expertise tailored to customers across your neighborhood and service area.",
+                            },
+                        },
+                        {
+                            "id": "blk_sbp_footer",
+                            "type": "footer",
+                            "is_visible": True,
+                            "content": {"copyright_text": "© 2026 Powered by RivinityADS"},
+                        },
+                    ],
+                },
+            }
+        ],
+    },
+    {
+        "id": "modern-storefront-gallery",
+        "name": "Modern Storefront & Gallery",
+        "description": "Warm, photo-forward storefront showcase built for cafes, boutiques, studios, and restaurants.",
+        "category": "Business Profile & Local",
+        "badge": "Visual",
+        "thumbnail_url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' fill='%23fffbeb'><rect width='320' height='200' fill='%23fffbeb'/><rect x='20' y='16' width='280' height='64' rx='8' fill='%23b45309'/><rect x='80' y='34' width='160' height='14' rx='3' fill='%23ffffff'/><rect x='20' y='92' width='86' height='54' rx='6' fill='%23fde68a'/><rect x='117' y='92' width='86' height='54' rx='6' fill='%23fde68a'/><rect x='214' y='92' width='86' height='54' rx='6' fill='%23fde68a'/><rect x='20' y='158' width='280' height='24' rx='4' fill='%231c1917'/></svg>",
+        "order_index": 19,
+        "is_active": True,
+        "default_theme_config": {
+            "primary_color": "#b45309",
+            "secondary_color": "#57534e",
+            "background_color": "#fffbeb",
+            "text_color": "#1c1917",
+            "font_family": "DM Sans",
+            "border_radius": "8px",
+        },
+        "default_pages": [
+            {
+                "title": "Home",
+                "slug": "",
+                "is_home": True,
+                "order_index": 0,
+                "seo_meta": {
+                    "meta_title": "Modern Storefront & Gallery",
+                    "meta_description": "Explore storefront photos, opening hours, and customer directions.",
+                },
+                "blocks": {
+                    "schema_version": 2,
+                    "blocks": [
+                        {
+                            "id": "blk_msg_hero",
+                            "type": "hero",
+                            "is_visible": True,
+                            "content": {
+                                "headline": "Modern Storefront & Gallery",
+                                "subheadline": "Showcasing our space, crafted products, and welcoming in-store experience.",
+                                "alignment": "center",
+                                "cta_button": {"label": "Visit Us", "target_url": "#contact-us", "style": "primary"},
+                            },
+                        },
+                        {
+                            "id": "blk_msg_about",
+                            "type": "text_section",
+                            "is_visible": True,
+                            "content": {
+                                "heading": "Welcome Inside",
+                                "body": "Browse our photos, check today's opening hours, and visit us in person.",
+                            },
+                        },
+                        {
+                            "id": "blk_msg_footer",
+                            "type": "footer",
+                            "is_visible": True,
+                            "content": {"copyright_text": "© 2026 Powered by RivinityADS"},
+                        },
+                    ],
+                },
+            }
+        ],
+    },
+    {
+        "id": "clean-minimal-profile",
+        "name": "Clean Minimal Profile",
+        "description": "Crisp high-contrast business card and contact page with fast scannability for consultants and firms.",
+        "category": "Business Profile & Local",
+        "badge": "Minimal",
+        "thumbnail_url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' fill='%23ffffff'><rect width='320' height='200' fill='%23ffffff'/><rect x='24' y='24' width='160' height='16' rx='2' fill='%2318181b'/><rect x='24' y='48' width='220' height='10' rx='2' fill='%2371717a'/><rect x='24' y='68' width='90' height='20' rx='4' fill='%2318181b'/><line x1='24' y1='104' x2='296' y2='104' stroke='%23e4e4e7'/><rect x='24' y='118' width='125' height='58' rx='4' fill='%23fafafa' stroke='%23e4e4e7'/><rect x='171' y='118' width='125' height='58' rx='4' fill='%23fafafa' stroke='%23e4e4e7'/></svg>",
+        "order_index": 20,
+        "is_active": True,
+        "default_theme_config": {
+            "primary_color": "#18181b",
+            "secondary_color": "#52525b",
+            "background_color": "#ffffff",
+            "text_color": "#18181b",
+            "font_family": "Inter",
+            "border_radius": "6px",
+        },
+        "default_pages": [
+            {
+                "title": "Home",
+                "slug": "",
+                "is_home": True,
+                "order_index": 0,
+                "seo_meta": {
+                    "meta_title": "Clean Minimal Profile",
+                    "meta_description": "Essential business overview, schedule, and direct inquiries.",
+                },
+                "blocks": {
+                    "schema_version": 2,
+                    "blocks": [
+                        {
+                            "id": "blk_cmp_hero",
+                            "type": "hero",
+                            "is_visible": True,
+                            "content": {
+                                "headline": "Clean Minimal Profile",
+                                "subheadline": "Clear, distraction-free business essentials and direct contact.",
+                                "alignment": "left",
+                                "cta_button": {"label": "Get in Touch", "target_url": "#contact-us", "style": "primary"},
+                            },
+                        },
+                        {
+                            "id": "blk_cmp_about",
+                            "type": "text_section",
+                            "is_visible": True,
+                            "content": {
+                                "heading": "Overview",
+                                "body": "Focused expertise and dependable service.",
+                            },
+                        },
+                        {
+                            "id": "blk_cmp_footer",
+                            "type": "footer",
+                            "is_visible": True,
+                            "content": {"copyright_text": "© 2026 Powered by RivinityADS"},
+                        },
+                    ],
+                },
+            }
+        ],
+    },
 ]
 
 
@@ -1328,9 +1573,9 @@ async def seed_website_templates(session: AsyncSession) -> int:
 
 
 async def seed_website_templates_if_empty(session: AsyncSession) -> None:
-    """Automatically seed templates if the website_templates table is currently empty."""
+    """Automatically seed any missing builtin templates into website_templates."""
     stmt = select(func.count(WebsiteTemplate.id))
     res = await session.execute(stmt)
     count = res.scalar() or 0
-    if count == 0:
+    if count < len(BUILTIN_TEMPLATES):
         await seed_website_templates(session)
