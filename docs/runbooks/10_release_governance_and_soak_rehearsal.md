@@ -132,17 +132,19 @@ Findings must be triaged according to the following SLAs:
 Before tagging a production release candidate (RC), a mandatory 24-hour staging soak and operational rehearsal must be executed.
 
 ### 3.1 24-Hour Staging Soak Test
-1. **Traffic Replay:** Run the staging soak harness (`backend/scripts/staging_soak_test.py`) against the live staging cluster (enforces a fail-closed production-target guardrail and writes a structured JSON report):
+1. **Traffic Replay:** Run the staging soak harness (`backend/scripts/staging_soak_test.py`) against the live staging cluster (requires an explicit `LITEADS_ENV=staging` identity and explicit staging host allowlist via `--allowed-staging-hosts` or `STAGING_SOAK_ALLOWED_HOSTS`, enforces `ready_failures == 0`, `outbox_failures == 0`, and full signed click/conversion execution, and writes a structured JSON report):
    ```bash
+   LITEADS_ENV=staging \
    python backend/scripts/staging_soak_test.py \
      --base-url https://staging.example.com \
+     --allowed-staging-hosts staging.example.com \
      --duration-seconds 86400 \
      --ad-qps 100 \
      --click-qps 5 \
      --conversion-qps 0.5 \
      --output-json /tmp/staging_soak_report.json
    ```
-   *(Validate configuration safely before starting with `--dry-run` or `make soak-staging-dry-run` in `backend/`).*
+   *(Validate configuration safely before starting with `--dry-run`—preserving `LITEADS_ENV=staging` and `--allowed-staging-hosts`—or `make soak-staging-dry-run` in `backend/` for non-release-qualifying localhost validation).*
 2. **Resource Monitored Baselines:**
    - Memory leak inspection: API container RSS memory must remain flat over 24 hours.
    - Redis connection pool: Ensure connections return cleanly without pool starvation.

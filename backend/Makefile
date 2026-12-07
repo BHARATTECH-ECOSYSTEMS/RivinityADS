@@ -133,7 +133,7 @@ benchmark:
 	python scripts/benchmark.py --url http://localhost:8000 --concurrency 50 --requests 1000
 
 soak-staging-dry-run:
-	python scripts/staging_soak_test.py --dry-run --base-url http://127.0.0.1:8000
+	python scripts/staging_soak_test.py --dry-run --allow-localhost --base-url http://127.0.0.1:8000
 
 health:
 	curl -s http://localhost:8000/health | python -m json.tool
