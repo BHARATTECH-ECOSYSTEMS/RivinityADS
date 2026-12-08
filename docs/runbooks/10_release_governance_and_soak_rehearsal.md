@@ -120,7 +120,7 @@ Findings must be triaged according to the following SLAs:
 - `frontend/` locks exact transitive package versions via `frontend/package-lock.json` (`npm ci`).
 - `backend/pyproject.toml` declares minimum version floors (`>=`) to preserve PyTorch CPU wheel compatibility across local and CI environments.
 - **Release Reproducibility Guardrails:**
-  1. Every production release container MUST be built from an immutable Git commit SHA and promoted by container digest (never `:latest`).
+  1. Every production release container MUST be built from an immutable Git commit SHA and promoted by immutable `@sha256:<64-hex>` container digest via mandatory `BACKEND_IMAGE` (no `:latest`, mutable tags, or host `build:` fallbacks in `backend/docker-compose.prod.yml`). *(External prerequisite: CI currently builds images locally for Trivy scanning and CycloneDX SBOM provenance without pushing to a remote registry; operators must publish/promote digests externally until CI registry push automation is added.)*
   2. Every build generates a build-tied CycloneDX SBOM (`sbom-backend-${{ github.sha }}.cyclonedx.json`) capturing exact resolved Python wheel versions installed inside the image.
   3. Operators producing offline/air-gapped releases must capture `pip freeze > requirements.lock` from the verified release image alongside the SBOM artifact.
   4. Generating a fully hash-pinned Python lockfile (`uv.lock` or `pip-compile --generate-hashes`) is tracked as a scheduled post-close-out enhancement so dependency resolution becomes lockfile-enforced before scaling.
@@ -159,7 +159,7 @@ Once per quarter or prior to major database migrations:
 
 ### 3.3 Production Rollback Drill
 Verify team capability to execute zero-downtime rollback per `Runbook 02`:
-1. Roll back to the previous stable immutable release image by setting `IMAGE_TAG=<previous-sha>` (or `BACKEND_IMAGE=<registry>/rivinityads-backend@sha256:<digest>`) and running `docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker` (or `--build` from `<previous-sha>` if the prior image is not pre-pulled/cached locally).
+1. Roll back to the previous stable immutable release digest by setting `BACKEND_IMAGE=<registry>/<repository>@sha256:<previous-64-hex-digest>`, validating via `python backend/scripts/validate_prod_image_contract.py`, pulling the immutable digest, and running `docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker` (if unavailable locally or in the registry, halt and escalate per `Runbook 02`—never rebuild images locally on the production host).
 2. Ensure downgrade or backward-compatible schema tolerance.
 3. Verify ad serving health endpoints (`/health/ready`, `/health/outbox`) report `healthy` within 60 seconds of cutover.
 

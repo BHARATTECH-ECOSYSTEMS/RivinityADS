@@ -73,6 +73,7 @@ jobs:
           trap 'rm -f "$TMP_ENV"' EXIT
           cp backend/.env.example "$TMP_ENV"
           cat >> "$TMP_ENV" <<'EOF'
+          BACKEND_IMAGE=example.invalid/rivinityads-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
           LITEADS_DATABASE__PASSWORD=ci_compose_validation_db_pass
           LITEADS_REDIS__PASSWORD=ci_compose_validation_redis_pass
           LITEADS_AUTH__JWT_SECRET=ci_compose_validation_jwt_secret_at_least_32_chars
@@ -80,6 +81,7 @@ jobs:
           LITEADS_SERVER__FRONTEND_URL=https://ads.example.com
           GRAFANA_ADMIN_PASSWORD=ci_compose_validation_grafana_pass
           EOF
+          python backend/scripts/validate_prod_image_contract.py --env-file "$TMP_ENV"
           docker compose --env-file "$TMP_ENV" -f backend/docker-compose.prod.yml config --quiet
 
       - name: Run Full Unit & Regression Pytest Corpus (109 Suites)

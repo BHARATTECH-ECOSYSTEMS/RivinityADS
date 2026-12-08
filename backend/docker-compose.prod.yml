@@ -12,10 +12,7 @@
 services:
   # ── 1. Database Migration Release Job (Runs once before API starts) ────────
   migration:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     command: ["alembic", "upgrade", "head"]
     environment:
       - LITEADS_ENV=prod
@@ -33,10 +30,7 @@ services:
 
   # ── 2. Ad Server API (Horizontally scalable, zero in-process schedulers) ───
   ad-server:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     environment:
       - LITEADS_ENV=prod
       - LITEADS_DATABASE__HOST=${LITEADS_DATABASE__HOST:-postgres}
@@ -85,10 +79,7 @@ services:
 
   # ── 3. Dedicated Webhook Outbox Worker ─────────────────────────────────────
   webhook-worker:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     command: ["python", "-m", "liteads.ad_server.services.webhook_worker"]
     environment:
       - LITEADS_ENV=prod
@@ -115,10 +106,7 @@ services:
 
   # ── 4. Dedicated Campaign Optimization Worker ──────────────────────────────
   optimization-worker:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     command: ["python", "-m", "liteads.ad_server.services.optimization_worker"]
     environment:
       - LITEADS_ENV=prod
@@ -149,10 +137,7 @@ services:
 
   # ── 5. Dedicated Notification Delivery Worker ──────────────────────────────
   notification-worker:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     command: ["python", "-m", "liteads.ad_server.services.notification_worker"]
     environment:
       - LITEADS_ENV=prod
@@ -182,10 +167,7 @@ services:
 
   # ── 6. Dedicated Weekly Digest Worker ───────────────────────────────────────
   digest-worker:
-    image: ${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}
-    build:
-      context: .
-      dockerfile: deployment/docker/Dockerfile
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE must be set to an immutable @sha256:<64-hex-digest> image reference}
     command: ["python", "-m", "liteads.ad_server.services.digest_scheduler"]
     environment:
       - LITEADS_ENV=prod

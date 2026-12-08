@@ -15,6 +15,7 @@ Before triggering any production release:
    Required variables in `.env.prod`:
    ```dotenv
    LITEADS_ENV=prod
+   BACKEND_IMAGE=<registry>/<repository>@sha256:<64-hex-digest>
    LITEADS_AUTH__JWT_SECRET=<32+ chars>
    LITEADS_TRACKING__SECRET=<32+ chars>
    LITEADS_DATABASE__USER=liteads
@@ -25,8 +26,9 @@ Before triggering any production release:
    TLS_DOMAIN=ads.bharattech.com
    CERTBOT_EMAIL=ops@bharattech.com
    ```
-   Validate the rendered Compose specification before any container action:
+   Validate the immutable image digest contract and rendered Compose specification before any container action:
    ```bash
+   python backend/scripts/validate_prod_image_contract.py --env-file .env.prod
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml config --quiet
    ```
 3. **Database Backup:** Create a pre-deployment snapshot before running migrations. Pass credentials via environment variables (`DATABASE_URL` and `BACKUP_PASSPHRASE`) rather than CLI arguments so secrets are never exposed in process listings (`ps aux`) or shell history:
@@ -37,7 +39,12 @@ Before triggering any production release:
      --backup-dir /var/backups/liteads \
      --encrypt
    ```
-4. **Image Tagging:** Verify that Docker images are built and pinned with immutable Git commit SHAs or version tags (no `:latest` tags in production).
+4. **Immutable Image Digest & Provenance Prerequisite:** Verify `BACKEND_IMAGE` is pinned by immutable SHA-256 digest (`<registry>/<repository>@sha256:<64-hex-digest>`)—no `:latest`, mutable tags, or host `build:` fallbacks are permitted in `backend/docker-compose.prod.yml`.
+   - **Provenance Chain:** Release commit SHA -> `.github/workflows/security-scan-and-sbom.yml` Trivy scan & build-tied CycloneDX SBOM provenance (`provenance-${{ github.sha }}.json`) -> promoted immutable `@sha256:` image digest.
+   - **External Registry Prerequisite:** CI currently builds the backend container locally on the GitHub Actions runner solely for Trivy image scanning and SBOM generation and does **not** push or publish images to a remote container registry. Until automated CI registry publishing is provisioned, operators must push/promote the verified release image externally and record its exact `@sha256:<64-hex-digest>` in `.env.prod` (`BACKEND_IMAGE`), then pull it before deployment:
+     ```bash
+     docker compose --env-file .env.prod -f backend/docker-compose.prod.yml pull migration ad-server webhook-worker optimization-worker notification-worker digest-worker
+     ```
 5. **Optimization Worker & External Dependencies:**
    - Verify `LITEADS_OPTIMIZATION__MODE` is explicitly configured or left to default to `suggestions_only` (zero automated campaign mutations). Supported modes: `suggestions_only`, `shadow`, `limited_pilot`, `autopilot`. Any invalid string fails closed at container startup.
    - Verify Laya external dependency settings: Laya is an external decision service (not run or bundled in `docker-compose.prod.yml`). Set `LAYA_ENABLED=false` (default) when not deployed, or set `LAYA_ENABLED=true` and provide `LAYA_BASE_URL` when connected to an external Laya cluster.
@@ -101,13 +108,13 @@ Execute container upgrades in strict dependency order:
    ```bash
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d postgres redis
    ```
-2. **API Instances (Rolling Upgrade):**
+2. **API Instances (Rolling Upgrade — Digest-Pinned `--no-build`):**
    ```bash
-   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --build ad-server
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server
    ```
-3. **Dedicated Asynchronous Workers:**
+3. **Dedicated Asynchronous Workers (`--no-build`):**
    ```bash
-   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps webhook-worker optimization-worker notification-worker digest-worker
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build webhook-worker optimization-worker notification-worker digest-worker
    ```
    *Note on `optimization-worker`:* Operates in `suggestions_only` mode by default. Recommends optimizations without mutating campaign budgets, bids, or statuses. Laya decision calls degrade fail-closed if `LAYA_ENABLED=false` or unreachable.
 4. **Edge Ingress / TLS Reverse Proxy (`nginx`):**
