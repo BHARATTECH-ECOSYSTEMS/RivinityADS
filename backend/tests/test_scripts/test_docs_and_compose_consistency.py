@@ -661,45 +661,109 @@ def test_runbook_security_accuracy_and_makefile_alignment():
 
 
 def test_compose_backend_image_tag_and_digest_parameterization():
-    """Verify all 6 backend services in docker-compose.prod.yml parameterize image tags/digests without :latest."""
-    compose_data = yaml.safe_load(PROD_COMPOSE_PATH.read_text(encoding="utf-8"))
-    services = compose_data["services"]
-
-    backend_services = (
-        "migration",
-        "ad-server",
-        "webhook-worker",
-        "optimization-worker",
-        "notification-worker",
-        "digest-worker",
+    """Verify all 6 backend services in docker-compose.prod.yml enforce fail-closed BACKEND_IMAGE without build:."""
+    from scripts.validate_prod_image_contract import (
+        BACKEND_SERVICES,
+        validate_prod_compose_image_contract,
     )
+
+    compose_text = PROD_COMPOSE_PATH.read_text(encoding="utf-8")
+    assert ":latest" not in compose_text, "Production Compose must never use :latest"
+    assert "dev-sha" not in compose_text, "Production Compose must never contain dev-sha fallback"
+    assert "IMAGE_TAG" not in compose_text, "Production Compose must never use mutable IMAGE_TAG"
+
+    expr = validate_prod_compose_image_contract(PROD_COMPOSE_PATH)
+    assert expr.startswith("${BACKEND_IMAGE:?") and expr.endswith("}")
+
+    compose_data = yaml.safe_load(compose_text)
+    services = compose_data["services"]
     rendered_images: set[str] = set()
-    for svc_name in backend_services:
+    for svc_name in BACKEND_SERVICES:
         svc = services[svc_name]
+        assert "build" not in svc, f"Service '{svc_name}' in docker-compose.prod.yml must not declare build:"
         image_expr = svc.get("image")
-        assert isinstance(image_expr, str) and image_expr.strip(), (
-            f"Service '{svc_name}' in docker-compose.prod.yml must define an image: expression"
-        )
-        assert ":latest" not in image_expr, (
-            f"Service '{svc_name}' must never use :latest in image expression: {image_expr}"
-        )
-        assert "BACKEND_IMAGE" in image_expr and "IMAGE_TAG" in image_expr, (
-            f"Service '{svc_name}' image expression must support both BACKEND_IMAGE and IMAGE_TAG: {image_expr}"
-        )
+        assert isinstance(image_expr, str) and image_expr.strip() == expr
+        assert ":-" not in image_expr
         rendered_images.add(image_expr)
 
-    assert len(rendered_images) == 1, (
-        f"All 6 backend services must share consistent image parameterization, found: {rendered_images}"
+    assert len(rendered_images) == 1
+
+
+def test_prod_image_contract_validator_enforces_immutable_sha256_digests(tmp_path: Path, monkeypatch):
+    """Verify validate_prod_image_contract.py rejects missing/tag-only/malformed refs and accepts valid digests."""
+    from scripts.validate_prod_image_contract import (
+        main as image_contract_main,
+        validate_backend_image_ref,
+        validate_prod_compose_image_contract,
     )
 
-    env_example_text = ENV_EXAMPLE_PATH.read_text(encoding="utf-8")
-    assert "IMAGE_TAG=" in env_example_text
-    assert "BACKEND_IMAGE=" in env_example_text
-    assert ":latest" not in env_example_text
+    # 1. Missing, empty, whitespace, URL-scheme refs must fail
+    for missing_ref in (None, "", "   ", " https://example.invalid/repo@sha256:" + "a" * 64, "https://example.invalid/repo@sha256:" + "a" * 64):
+        with pytest.raises(ValueError):
+            validate_backend_image_ref(missing_ref)
+
+    # 2. Tag-only mutable references must fail
+    for mutable_ref in (
+        "rivinityads-backend:latest",
+        "rivinityads-backend:v1.0.0",
+        "rivinityads-backend:dev-sha",
+        "example.invalid/rivinityads-backend:main",
+        "example.invalid/rivinityads-backend",
+    ):
+        with pytest.raises(ValueError):
+            validate_backend_image_ref(mutable_ref)
+
+    # 3. Malformed digests must fail
+    for malformed_ref in (
+        "example.invalid/rivinityads-backend@sha256:abcd",  # too short
+        "example.invalid/rivinityads-backend@sha256:" + "a" * 63 + "z",  # non-hex
+        "example.invalid/rivinityads-backend@sha256:" + "A" * 64,  # uppercase hex
+        "example.invalid/rivinityads-backend@sha512:" + "a" * 64,  # wrong algorithm
+        "@sha256:" + "a" * 64,  # missing repo prefix
+        "example.invalid/rivinityads-backend:v1@sha256:" + "a" * 64 + "@sha256:" + "b" * 64,  # extra @
+        "example.invalid/rivinityads-backend@sha256:",  # empty digest
+    ):
+        with pytest.raises(ValueError):
+            validate_backend_image_ref(malformed_ref)
+
+    # 4. Valid immutable @sha256:<64-lowercase-hex> references pass (with or without informational tag / registry port)
+    valid_refs = (
+        "example.invalid/rivinityads-backend@sha256:" + "0" * 64,
+        "registry.internal:5000/rivinityads/backend@sha256:" + "a1b2c3d4" * 8,
+        "example.invalid/rivinityads-backend:1.2.3@sha256:" + "f" * 64,
+        "rivinityads-backend@sha256:" + "0123456789abcdef" * 4,
+    )
+    for ref in valid_refs:
+        assert validate_backend_image_ref(ref) == ref
+
+    # 5. CLI & env-file validation checks (fail when unset/mutable, pass with valid @sha256)
+    monkeypatch.delenv("BACKEND_IMAGE", raising=False)
+    env_missing = tmp_path / "missing_image.env"
+    env_missing.write_text("LITEADS_ENV=prod\n", encoding="utf-8")
+    assert image_contract_main(["--compose-file", str(PROD_COMPOSE_PATH), "--env-file", str(env_missing)]) != 0
+
+    env_mutable = tmp_path / "mutable_image.env"
+    env_mutable.write_text("BACKEND_IMAGE=rivinityads-backend:dev-sha\n", encoding="utf-8")
+    assert image_contract_main(["--compose-file", str(PROD_COMPOSE_PATH), "--env-file", str(env_mutable)]) != 0
+
+    env_valid = tmp_path / "valid_image.env"
+    env_valid.write_text(
+        f"BACKEND_IMAGE=example.invalid/rivinityads-backend@sha256:{'0' * 64}\n",
+        encoding="utf-8",
+    )
+    assert image_contract_main(["--compose-file", str(PROD_COMPOSE_PATH), "--env-file", str(env_valid)]) == 0
+
+    # 6. Compose validator catches re-introduced build: or fallback expression
+    bad_compose = tmp_path / "docker-compose.bad.yml"
+    compose_data = yaml.safe_load(PROD_COMPOSE_PATH.read_text(encoding="utf-8"))
+    compose_data["services"]["ad-server"]["build"] = {"context": "."}
+    bad_compose.write_text(yaml.safe_dump(compose_data), encoding="utf-8")
+    with pytest.raises(ValueError, match="build:"):
+        validate_prod_compose_image_contract(bad_compose)
 
 
 def test_operational_docs_synced_to_authoritative_alembic_head_and_rollback_runbooks():
-    """Verify operational docs match live authoritative Alembic head and document IMAGE_TAG/--no-build rollback."""
+    """Verify docs match Alembic head, fail-closed BACKEND_IMAGE @sha256 contract, zero --build fallbacks, and CI wiring."""
     from liteads.common.alembic_utils import get_authoritative_alembic_head
 
     authoritative_head = get_authoritative_alembic_head(REPO_ROOT / "backend" / "alembic.ini")
@@ -720,10 +784,32 @@ def test_operational_docs_synced_to_authoritative_alembic_head_and_rollback_runb
             f"{doc_path.relative_to(REPO_ROOT)} still references stale head 'x3y4z5a6b7c8'"
         )
 
+    rb01 = (RUNBOOKS_DIR / "01_deployment.md").read_text(encoding="utf-8")
     rb02 = (RUNBOOKS_DIR / "02_rollback.md").read_text(encoding="utf-8")
     rb10 = (RUNBOOKS_DIR / "10_release_governance_and_soak_rehearsal.md").read_text(encoding="utf-8")
-    for doc_name, text in (("02_rollback.md", rb02), ("10_release_governance_and_soak_rehearsal.md", rb10)):
-        assert "IMAGE_TAG" in text, f"{doc_name} must document IMAGE_TAG rollback"
-        assert "BACKEND_IMAGE" in text, f"{doc_name} must document BACKEND_IMAGE digest rollback"
-        assert "--no-build" in text, f"{doc_name} must document --no-build image rollback"
+    validator_script = REPO_ROOT / "backend" / "scripts" / "validate_prod_image_contract.py"
+    validator_flags = _get_argparse_flags(validator_script)
+
+    for doc_name, text in (
+        ("01_deployment.md", rb01),
+        ("02_rollback.md", rb02),
+        ("10_release_governance_and_soak_rehearsal.md", rb10),
+    ):
+        assert "BACKEND_IMAGE" in text, f"{doc_name} must document mandatory BACKEND_IMAGE"
+        assert "@sha256:" in text, f"{doc_name} must document immutable @sha256: digest"
+        assert "validate_prod_image_contract.py" in text, f"{doc_name} must invoke validate_prod_image_contract.py"
+        assert "--no-build" in text, f"{doc_name} must enforce --no-build deployments/rollbacks"
+        assert "IMAGE_TAG" not in text, f"{doc_name} must not retain mutable IMAGE_TAG rollback fallback"
+        assert "dev-sha" not in text, f"{doc_name} must not retain dev-sha fallback"
+        assert not re.search(r"(?<!no-)--build\b", text), (
+            f"{doc_name} must not contain local --build deployment/rollback fallback"
+        )
         assert "post-PR #25" not in text, f"{doc_name} still contains stale post-PR #25 placeholder"
+
+        for invocation in re.findall(r"python\s+[^\n`]*validate_prod_image_contract\.py[^\n`]*", text):
+            for flag in re.findall(r"(?<!\w)(--[a-zA-Z0-9][a-zA-Z0-9-]*)", invocation):
+                assert flag in validator_flags, f"Unsupported flag '{flag}' in {doc_name}: {invocation}"
+
+    ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "BACKEND_IMAGE=example.invalid/rivinityads-backend@sha256:" in ci_text
+    assert "validate_prod_image_contract.py" in ci_text

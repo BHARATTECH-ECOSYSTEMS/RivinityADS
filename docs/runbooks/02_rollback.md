@@ -35,26 +35,19 @@ Database migrations must follow the **Expand / Contract pattern**:
 ---
 
 ## 3. Container & Image Rollback
-1. **Identify Previous Stable Release SHA or Digest:**
-   Check the deployment log or git tag for the previous stable release commit SHA (e.g., `c6bb81dc91c53981f9ef72351965355b64ed6f6d`) or its immutable container digest (`@sha256:...`).
-2. **Pin Previous Release Image and Re-deploy API & Workers (`--no-build`):**
-   `backend/docker-compose.prod.yml` parameterizes `migration`, `ad-server`, and all worker services via `${BACKEND_IMAGE:-rivinityads-backend:${IMAGE_TAG:-dev-sha}}`. Pin either `IMAGE_TAG` (tag-based SHA rollback) or `BACKEND_IMAGE` (full registry digest override) and deploy the pre-built/cached images without rebuilding:
+1. **Identify Previous Stable Immutable Image Digest:**
+   Check the release deployment log and CI build-tied SBOM provenance (`provenance-<previous-sha>.json`) for the previous stable release commit SHA and its immutable container digest (`<registry>/<repository>@sha256:<64-hex-digest>`).
+2. **Validate, Pull, and Re-Deploy by Immutable Digest (`--no-build`):**
+   `backend/docker-compose.prod.yml` requires `BACKEND_IMAGE` across `migration`, `ad-server`, `webhook-worker`, `optimization-worker`, `notification-worker`, and `digest-worker` with zero mutable defaults and zero host `build:` blocks. Update `BACKEND_IMAGE` in `.env.prod` (or export it explicitly), validate the digest contract, pull from your registry, and deploy `--no-build`:
    ```bash
-   # Option A: Immutable Git commit SHA tag rollback (rivinityads-backend:${IMAGE_TAG})
-   export IMAGE_TAG=<previous-sha>
-   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker
-
-   # Option B: Full immutable registry digest rollback (overrides IMAGE_TAG)
-   export BACKEND_IMAGE=<registry>/rivinityads-backend@sha256:<digest>
+   export BACKEND_IMAGE=<registry>/<repository>@sha256:<previous-64-hex-digest>
+   python backend/scripts/validate_prod_image_contract.py
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml config --quiet
+   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml pull ad-server webhook-worker optimization-worker notification-worker digest-worker
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --no-build ad-server webhook-worker optimization-worker notification-worker digest-worker
    ```
-3. **Fallback (If Previous Release Image Is Not Pre-Pulled/Cached Locally):**
-   Check out the previous stable commit SHA and build the pinned image locally before restarting services:
-   ```bash
-   git checkout <previous-sha>
-   export IMAGE_TAG=<previous-sha>
-   docker compose --env-file .env.prod -f backend/docker-compose.prod.yml up -d --no-deps --build ad-server webhook-worker optimization-worker notification-worker digest-worker
-   ```
+3. **Unavailable Digest Policy (No Production-Host Rebuild Fallback):**
+   Production hosts MUST NOT rebuild images locally during rollback. Because CI does not yet push images to a container registry automatically, retain verified release digests in your external artifact registry prior to cutover. If the known-good prior `@sha256:` digest is not cached locally and cannot be pulled from the registry, **halt and escalate** to release engineering to restore registry access or promote the verified artifact cleanly—never bypass the digest contract on the production host.
 4. **Reload Reverse Proxy Cache:**
    ```bash
    docker compose --env-file .env.prod -f backend/docker-compose.prod.yml exec nginx nginx -s reload
