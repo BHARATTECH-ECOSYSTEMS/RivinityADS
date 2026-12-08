@@ -8,9 +8,15 @@ Drives synthetic HTTP/HTTPS traffic against a live staging cluster:
 - Health probes: GET  /health/ready and GET /health/outbox
 
 Safety & Security Guardrails:
-- Fail-closed production-target guard: refuses to run when LITEADS_ENV / ENVIRONMENT
-  is production OR when --base-url targets production-like hostnames unless an explicit
-  --allow-production-target override is passed.
+- Fail-closed staging identity & host allowlist: live staging runs require an explicit
+  staging environment (`LITEADS_ENV=staging`) and an explicitly configured staging host
+  allowlist (`--allowed-staging-hosts` or `STAGING_SOAK_ALLOWED_HOSTS`). Empty, unset,
+  unknown, or unallowlisted targets fail closed.
+- Localhost-only testing (`--allow-localhost`) and `--dry-run` are supported for
+  developer ergonomics but are strictly non-release-qualifying (`release_qualifying=False`).
+- Requires full signed workload completion (`ad_request`, `click`, `conversion`) with zero
+  unsigned skips (`skipped_unsigned == 0`) and both `ready_failures == 0` and
+  `outbox_failures == 0` for a soak run to pass release criteria.
 - Uses server-returned signed tracking URLs/click_tokens from ad responses, or signs
   events using an operator-supplied non-prod LITEADS_TRACKING__SECRET env var.
 - Never hardcodes secrets, never prints secrets, and never invokes paid AI providers.
@@ -26,29 +32,73 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import sys
 import time
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import urlparse, urlunparse
 import uuid
 
 import httpx
 
-PRODUCTION_HOST_INDICATORS = (
-    "prod",
-    "production",
-    "bharattech.com",
-    "rivinityads.com",
-    "liteads.com",
-    "rds.amazonaws.com",
-    "azure.com",
-)
+ALLOWED_STAGING_ENVS = frozenset({"staging", "stage"})
+ALLOWED_LOCAL_ENVS = frozenset({"", "dev", "development", "local", "test", "testing", "staging", "stage"})
+PRODUCTION_ENVS = frozenset({"prod", "production"})
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-def check_production_guardrail(base_url: str, allow_production: bool = False) -> None:
-    """Fail closed if environment or target base URL indicates production."""
+def _parse_allowed_hosts(
+    allowed_staging_hosts: str | Iterable[str] | None = None,
+) -> list[str]:
+    """Parse and validate an explicit list of allowed staging hostnames."""
+    if allowed_staging_hosts is None:
+        raw_items: Iterable[str] = os.getenv("STAGING_SOAK_ALLOWED_HOSTS", "").split(",")
+    elif isinstance(allowed_staging_hosts, str):
+        raw_items = allowed_staging_hosts.split(",")
+    else:
+        raw_items = []
+        for entry in allowed_staging_hosts:
+            raw_items.extend(str(entry).split(","))
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_items:
+        host = raw.strip().lower().strip(".")
+        if not host:
+            continue
+        if "*" in host or "://" in host or "/" in host or any(ch.isspace() for ch in host):
+            raise ValueError(
+                f"Invalid staging host allowlist entry '{raw}': specify exact hostnames without wildcards, schemes, or paths."
+            )
+        if host.startswith("[") and host.endswith("]"):
+            host = host[1:-1]
+        if host not in seen:
+            seen.add(host)
+            normalized.append(host)
+    return normalized
+
+
+def _inspect_env_settings() -> tuple[dict[str, str], str]:
+    """Inspect explicit environment variables without allowing conflicting prod values."""
+    env_vars: dict[str, str] = {}
+    for var_name in ("LITEADS_ENV", "ENVIRONMENT", "LITEADS_ENVIRONMENT"):
+        val = (os.getenv(var_name, "") or "").strip().lower()
+        if val:
+            env_vars[var_name] = val
+    primary_env = env_vars.get("LITEADS_ENV") or env_vars.get("ENVIRONMENT") or env_vars.get("LITEADS_ENVIRONMENT") or ""
+    return env_vars, primary_env
+
+
+def check_production_guardrail(
+    base_url: str,
+    allow_production: bool = False,
+    *,
+    allowed_staging_hosts: str | Iterable[str] | None = None,
+    allow_localhost: bool = False,
+) -> dict[str, Any]:
+    """Fail closed unless target matches explicit staging env + allowlist (or localhost override)."""
     if not base_url or not isinstance(base_url, str):
         raise ValueError("Target --base-url must be a non-empty URL.")
 
@@ -56,25 +106,116 @@ def check_production_guardrail(base_url: str, allow_production: bool = False) ->
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"Invalid --base-url '{base_url}': must include http:// or https:// and hostname.")
 
-    if allow_production:
-        return
+    hostname = parsed.hostname.lower().strip(".")
+    env_vars, primary_env = _inspect_env_settings()
+    allowlist = _parse_allowed_hosts(allowed_staging_hosts)
 
-    env_name = (
-        os.getenv("LITEADS_ENV", "")
-        or os.getenv("ENVIRONMENT", "")
-        or os.getenv("LITEADS_ENVIRONMENT", "")
-    ).strip().lower()
-    if env_name in ("prod", "production"):
+    if allow_production:
+        return {
+            "target_mode": "production_override",
+            "hostname": hostname,
+            "environment": primary_env or "unset",
+            "allowed_staging_hosts": allowlist,
+            "is_loopback": hostname in LOOPBACK_HOSTS,
+            "release_qualifying": False,
+        }
+
+    if any(val in PRODUCTION_ENVS for val in env_vars.values()):
         raise PermissionError(
             "Refusing to run soak test in production environment without explicit --allow-production-target."
         )
 
-    hostname = parsed.hostname.lower()
-    if any(indicator in hostname for indicator in PRODUCTION_HOST_INDICATORS):
+    if allow_localhost:
+        if hostname not in LOOPBACK_HOSTS:
+            raise PermissionError(
+                f"--allow-localhost permits only loopback targets ({sorted(LOOPBACK_HOSTS)}), got '{hostname}'."
+            )
+        bad_envs = {k: v for k, v in env_vars.items() if v not in ALLOWED_LOCAL_ENVS}
+        if bad_envs:
+            raise PermissionError(
+                f"Refusing localhost soak with non-local environment setting(s): {bad_envs}."
+            )
+        return {
+            "target_mode": "localhost",
+            "hostname": hostname,
+            "environment": primary_env or "local",
+            "allowed_staging_hosts": allowlist,
+            "is_loopback": True,
+            "release_qualifying": False,
+        }
+
+    if not env_vars:
         raise PermissionError(
-            f"Target hostname '{hostname}' indicates a production host. "
-            "Refusing soak test without explicit --allow-production-target."
+            "Staging environment identity is unset. Set LITEADS_ENV=staging (or pass --allow-localhost for local non-release tests)."
         )
+
+    non_staging_envs = {k: v for k, v in env_vars.items() if v not in ALLOWED_STAGING_ENVS}
+    if non_staging_envs:
+        raise PermissionError(
+            f"Refusing live soak in non-staging environment ({non_staging_envs}); expected one of {sorted(ALLOWED_STAGING_ENVS)}."
+        )
+
+    if not allowlist:
+        raise PermissionError(
+            "No staging hosts allowlisted. Provide --allowed-staging-hosts or STAGING_SOAK_ALLOWED_HOSTS (or --allow-localhost for local testing)."
+        )
+
+    if hostname not in allowlist:
+        raise PermissionError(
+            f"Target hostname '{hostname}' is not in the configured staging host allowlist {allowlist}."
+        )
+
+    is_loopback = hostname in LOOPBACK_HOSTS
+    return {
+        "target_mode": "localhost" if is_loopback else "staging",
+        "hostname": hostname,
+        "environment": primary_env,
+        "allowed_staging_hosts": allowlist,
+        "is_loopback": is_loopback,
+        "release_qualifying": not is_loopback,
+    }
+
+
+def validate_soak_parameters(
+    *,
+    duration_seconds: float,
+    ad_qps: float,
+    click_qps: float,
+    conversion_qps: float,
+    concurrency: int,
+    health_interval_seconds: float,
+    timeout_seconds: float,
+    allow_partial_workload: bool = False,
+) -> None:
+    """Validate numeric soak inputs so zero/negative values fail cleanly instead of producing empty passes."""
+    for name, value in (
+        ("duration_seconds", duration_seconds),
+        ("health_interval_seconds", health_interval_seconds),
+        ("timeout_seconds", timeout_seconds),
+    ):
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite number > 0 (got {value!r}).")
+
+    if isinstance(concurrency, bool) or not isinstance(concurrency, int) or concurrency <= 0:
+        raise ValueError(f"concurrency must be an integer >= 1 (got {concurrency!r}).")
+
+    for name, qps in (
+        ("ad_qps", ad_qps),
+        ("click_qps", click_qps),
+        ("conversion_qps", conversion_qps),
+    ):
+        if not isinstance(qps, (int, float)) or isinstance(qps, bool) or not math.isfinite(qps) or qps < 0:
+            raise ValueError(f"{name} must be a finite number >= 0 (got {qps!r}).")
+
+    if not allow_partial_workload:
+        if ad_qps <= 0:
+            raise ValueError("ad_qps must be > 0 in full soak mode (pass --allow-partial-workload to run reduced workloads).")
+        if click_qps <= 0:
+            raise ValueError("click_qps must be > 0 in full soak mode (pass --allow-partial-workload to run reduced workloads).")
+        if conversion_qps <= 0:
+            raise ValueError("conversion_qps must be > 0 in full soak mode (pass --allow-partial-workload to run reduced workloads).")
+    elif (ad_qps + click_qps + conversion_qps) <= 0:
+        raise ValueError("At least one workload QPS must be > 0 even when --allow-partial-workload is set.")
 
 
 def _percentile(sorted_values: list[float], pct: float) -> float:
@@ -130,6 +271,7 @@ class WorkloadStats:
             "attempted": self.attempted,
             "succeeded": self.succeeded,
             "failed": self.failed,
+            "skipped": self.skipped_unsigned,
             "skipped_unsigned": self.skipped_unsigned,
             "error_rate_pct": error_rate_pct,
             "status_counts": dict(sorted(self.status_counts.items())),
@@ -236,10 +378,28 @@ async def run_soak(
     health_interval_seconds: float = 30.0,
     timeout_seconds: float = 10.0,
     allow_production_target: bool = False,
+    allowed_staging_hosts: str | Iterable[str] | None = None,
+    allow_localhost: bool = False,
+    allow_partial_workload: bool = False,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     """Execute the staging soak workload against a live HTTP/HTTPS cluster (or injected test transport)."""
-    check_production_guardrail(base_url, allow_production=allow_production_target)
+    validate_soak_parameters(
+        duration_seconds=duration_seconds,
+        ad_qps=ad_qps,
+        click_qps=click_qps,
+        conversion_qps=conversion_qps,
+        concurrency=concurrency,
+        health_interval_seconds=health_interval_seconds,
+        timeout_seconds=timeout_seconds,
+        allow_partial_workload=allow_partial_workload,
+    )
+    guardrail_info = check_production_guardrail(
+        base_url,
+        allow_production=allow_production_target,
+        allowed_staging_hosts=allowed_staging_hosts,
+        allow_localhost=allow_localhost,
+    )
 
     clean_base = base_url.rstrip("/")
     tracking_secret = os.getenv("LITEADS_TRACKING__SECRET") or os.getenv("LITEADS_TRACKING_SECRET") or ""
@@ -258,6 +418,9 @@ async def run_soak(
     captured_clicks: deque[str] = deque(maxlen=1000)
     captured_conversions: deque[dict[str, Any]] = deque(maxlen=1000)
     semaphore = asyncio.Semaphore(max(1, concurrency))
+    first_ad_settled = asyncio.Event()
+    if ad_qps <= 0:
+        first_ad_settled.set()
 
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if api_key:
@@ -308,6 +471,8 @@ async def run_soak(
             except Exception as exc:
                 lat_ms = (time.perf_counter() - t0) * 1000.0
                 stats["ad_request"].record(latency_ms=lat_ms, success=False, error_msg=type(exc).__name__)
+            finally:
+                first_ad_settled.set()
 
         async def do_click() -> None:
             url: str | None = captured_clicks.popleft() if captured_clicks else None
@@ -411,6 +576,27 @@ async def run_soak(
         health_task = asyncio.create_task(poll_health_loop(stop_health))
         started_at = datetime.now(timezone.utc).isoformat()
         t_begin = time.perf_counter()
+        soak_deadline = t_begin + duration_seconds
+
+        async def _run_dependent_worker(target_qps: float, action: Any) -> None:
+            if target_qps <= 0:
+                return
+            remaining_wait = soak_deadline - time.perf_counter()
+            if remaining_wait > 0 and not tracking_secret:
+                try:
+                    await asyncio.wait_for(first_ad_settled.wait(), timeout=remaining_wait)
+                except asyncio.TimeoutError:
+                    pass
+            remaining = soak_deadline - time.perf_counter()
+            if remaining <= 0:
+                return
+            await _run_paced_worker(
+                target_qps=target_qps,
+                duration_seconds=remaining,
+                concurrency=concurrency,
+                semaphore=semaphore,
+                action=action,
+            )
 
         try:
             await asyncio.gather(
@@ -421,20 +607,8 @@ async def run_soak(
                     semaphore=semaphore,
                     action=do_ad_request,
                 ),
-                _run_paced_worker(
-                    target_qps=click_qps,
-                    duration_seconds=duration_seconds,
-                    concurrency=concurrency,
-                    semaphore=semaphore,
-                    action=do_click,
-                ),
-                _run_paced_worker(
-                    target_qps=conversion_qps,
-                    duration_seconds=duration_seconds,
-                    concurrency=concurrency,
-                    semaphore=semaphore,
-                    action=do_conversion,
-                ),
+                _run_dependent_worker(click_qps, do_click),
+                _run_dependent_worker(conversion_qps, do_conversion),
             )
         finally:
             stop_health.set()
@@ -443,20 +617,71 @@ async def run_soak(
         elapsed = round(time.perf_counter() - t_begin, 3)
 
     total_attempted = sum(s.attempted for s in stats.values())
+    total_succeeded = sum(s.succeeded for s in stats.values())
     total_failed = sum(s.failed for s in stats.values())
+    total_skipped = sum(s.skipped_unsigned for s in stats.values())
     overall_error_rate_pct = round((total_failed / total_attempted) * 100.0, 3) if total_attempted > 0 else 0.0
     ad_dict = stats["ad_request"].to_dict()
+    click_dict = stats["click"].to_dict()
+    conversion_dict = stats["conversion"].to_dict()
 
-    passed = (
-        total_attempted > 0
-        and overall_error_rate_pct <= 1.0
-        and ad_dict["latency_p95_ms"] <= 500.0
-        and health_stats["ready_failures"] == 0
-    )
+    failure_reasons: list[str] = []
+    if total_attempted <= 0:
+        failure_reasons.append("No requests were attempted across any workload.")
+    if overall_error_rate_pct > 1.0:
+        failure_reasons.append(
+            f"Aggregate counted-request error rate {overall_error_rate_pct}% exceeds max threshold 1.0%."
+        )
+    if ad_qps > 0 and ad_dict["latency_p95_ms"] > 500.0:
+        failure_reasons.append(
+            f"Ad request p95 latency {ad_dict['latency_p95_ms']} ms exceeds max threshold 500.0 ms."
+        )
+    if health_stats["ready_checks"] <= 0:
+        failure_reasons.append("Readiness health endpoint (/health/ready) executed 0 probes.")
+    if health_stats["ready_failures"] > 0:
+        failure_reasons.append(
+            f"Readiness health check failures: {health_stats['ready_failures']} > 0."
+        )
+    if health_stats["outbox_checks"] <= 0:
+        failure_reasons.append("Outbox health endpoint (/health/outbox) executed 0 probes.")
+    if health_stats["outbox_failures"] > 0:
+        failure_reasons.append(
+            f"Outbox health check failures: {health_stats['outbox_failures']} > 0."
+        )
+
+    for w_name, qps_val in (("ad_request", ad_qps), ("click", click_qps), ("conversion", conversion_qps)):
+        w_stats = stats[w_name]
+        if (not allow_partial_workload or qps_val > 0) and w_stats.attempted <= 0:
+            failure_reasons.append(
+                f"Workload '{w_name}' (target_qps={qps_val}) executed 0 requests."
+            )
+        if w_stats.skipped_unsigned > 0:
+            failure_reasons.append(
+                f"Workload '{w_name}' skipped {w_stats.skipped_unsigned} unsigned event(s) without valid tracking token/secret."
+            )
+
+    passed = len(failure_reasons) == 0
+
+    release_blockers: list[str] = list(failure_reasons)
+    if allow_partial_workload:
+        release_blockers.append(
+            "Partial workload override (--allow-partial-workload) is not release-qualifying."
+        )
+    if not guardrail_info["release_qualifying"]:
+        release_blockers.append(
+            f"Target mode '{guardrail_info['target_mode']}' is not a live staging environment."
+        )
+
+    release_qualifying = passed and (not allow_partial_workload) and bool(guardrail_info["release_qualifying"])
 
     return {
         "mode": "soak",
         "base_url": clean_base,
+        "target_mode": guardrail_info["target_mode"],
+        "environment": guardrail_info["environment"],
+        "allowed_staging_hosts": guardrail_info["allowed_staging_hosts"],
+        "partial_workload": allow_partial_workload,
+        "release_qualifying": release_qualifying,
         "started_at_utc": started_at,
         "completed_at_utc": datetime.now(timezone.utc).isoformat(),
         "duration_requested_seconds": duration_seconds,
@@ -469,20 +694,31 @@ async def run_soak(
         },
         "workloads": {
             "ad_request": ad_dict,
-            "click": stats["click"].to_dict(),
-            "conversion": stats["conversion"].to_dict(),
+            "click": click_dict,
+            "conversion": conversion_dict,
         },
         "health_probes": health_stats,
         "summary": {
             "total_attempted": total_attempted,
+            "total_succeeded": total_succeeded,
             "total_failed": total_failed,
+            "total_skipped": total_skipped,
             "overall_error_rate_pct": overall_error_rate_pct,
             "thresholds": {
                 "max_error_rate_pct": 1.0,
                 "max_ad_p95_latency_ms": 500.0,
                 "max_ready_failures": 0,
+                "max_outbox_failures": 0,
+                "max_skipped_unsigned": 0,
+                "min_ready_checks": 1,
+                "min_outbox_checks": 1,
+                "require_full_workload": True,
+                "require_staging_target": True,
             },
             "passed": passed,
+            "release_qualifying": release_qualifying,
+            "failure_reasons": failure_reasons,
+            "release_blockers": release_blockers,
         },
     }
 
@@ -495,6 +731,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--base-url",
         default="http://127.0.0.1:8000",
         help="Staging cluster base URL (default: http://127.0.0.1:8000)",
+    )
+    parser.add_argument(
+        "--allowed-staging-hosts",
+        default=None,
+        help="Comma-separated allowlist of permitted staging hostnames (or set STAGING_SOAK_ALLOWED_HOSTS)",
+    )
+    parser.add_argument(
+        "--allow-localhost",
+        action="store_true",
+        help="Permit non-release-qualifying local testing against 127.0.0.1 / localhost / ::1",
+    )
+    parser.add_argument(
+        "--allow-partial-workload",
+        action="store_true",
+        help="Permit reduced/ad-only QPS configuration (non-release-qualifying)",
     )
     parser.add_argument(
         "--duration-seconds",
@@ -528,12 +779,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Validate configuration and production-target guardrail without sending any HTTP traffic",
+        help="Validate configuration and staging-target guardrail without sending HTTP traffic (non-release-qualifying)",
     )
     parser.add_argument(
         "--allow-production-target",
         action="store_true",
-        help="Explicitly override production-target guardrail (staging soak drills should NOT need this)",
+        help="Explicitly override production-target guardrail (never release-qualifying; staging drills MUST NOT use this)",
     )
     return parser
 
@@ -543,7 +794,22 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        check_production_guardrail(args.base_url, allow_production=args.allow_production_target)
+        validate_soak_parameters(
+            duration_seconds=args.duration_seconds,
+            ad_qps=args.ad_qps,
+            click_qps=args.click_qps,
+            conversion_qps=args.conversion_qps,
+            concurrency=args.concurrency,
+            health_interval_seconds=args.health_interval_seconds,
+            timeout_seconds=args.timeout_seconds,
+            allow_partial_workload=args.allow_partial_workload,
+        )
+        guardrail_info = check_production_guardrail(
+            args.base_url,
+            allow_production=args.allow_production_target,
+            allowed_staging_hosts=args.allowed_staging_hosts,
+            allow_localhost=args.allow_localhost,
+        )
     except Exception as exc:
         print(f"SOAK GUARDRAIL BLOCKED: {exc}", file=sys.stderr)
         return 1
@@ -552,6 +818,11 @@ def main(argv: list[str] | None = None) -> int:
         report: dict[str, Any] = {
             "mode": "dry_run",
             "base_url": args.base_url.rstrip("/"),
+            "target_mode": guardrail_info["target_mode"],
+            "environment": guardrail_info["environment"],
+            "allowed_staging_hosts": guardrail_info["allowed_staging_hosts"],
+            "partial_workload": args.allow_partial_workload,
+            "release_qualifying": False,
             "duration_requested_seconds": args.duration_seconds,
             "targets": {
                 "ad_qps": args.ad_qps,
@@ -561,6 +832,13 @@ def main(argv: list[str] | None = None) -> int:
             },
             "guardrail": "passed",
             "network_calls_made": 0,
+            "summary": {
+                "passed": False,
+                "release_qualifying": False,
+                "failure_reasons": [
+                    "Dry-run mode executes zero traffic and does not qualify as a live staging soak."
+                ],
+            },
         }
     else:
         report = asyncio.run(
@@ -576,6 +854,9 @@ def main(argv: list[str] | None = None) -> int:
                 health_interval_seconds=args.health_interval_seconds,
                 timeout_seconds=args.timeout_seconds,
                 allow_production_target=args.allow_production_target,
+                allowed_staging_hosts=args.allowed_staging_hosts,
+                allow_localhost=args.allow_localhost,
+                allow_partial_workload=args.allow_partial_workload,
             )
         )
 

@@ -231,43 +231,129 @@ def test_compose_and_nginx_tls_mounts_and_bootstrap_docs_consistent():
 
 
 def test_staging_soak_guardrail_rejects_prod_and_allows_staging(tmp_path: Path, monkeypatch):
-    """Verify staging_soak_test.py enforces fail-closed production guardrails and clean --dry-run."""
+    """Verify staging_soak_test.py enforces fail-closed env + host allowlist and non-qualifying --dry-run."""
     from scripts.staging_soak_test import check_production_guardrail, main as soak_main
 
-    for prod_url in ("https://api.bharattech.com", "https://prod.example.com", "https://ads.rivinityads.com"):
-        with pytest.raises(PermissionError):
-            check_production_guardrail(prod_url)
+    for env_var in ("LITEADS_ENV", "ENVIRONMENT", "LITEADS_ENVIRONMENT", "STAGING_SOAK_ALLOWED_HOSTS"):
+        monkeypatch.delenv(env_var, raising=False)
 
+    # 1. Empty / unset environment and missing allowlist must fail closed even for non-"prod" hostnames
+    for url in (
+        "https://api.example.com",
+        "https://staging.example.com",
+        "https://api.bharattech.com",
+        "https://prod.example.com",
+        "http://127.0.0.1:8000",
+    ):
+        with pytest.raises(PermissionError):
+            check_production_guardrail(url)
+
+    # 2. Unknown / non-staging / production environments fail closed even when host is allowlisted
+    monkeypatch.setenv("STAGING_SOAK_ALLOWED_HOSTS", "staging.example.com")
+    for bad_env in ("production", "prod", "dev", "local", "unknown"):
+        monkeypatch.setenv("LITEADS_ENV", bad_env)
+        with pytest.raises(PermissionError):
+            check_production_guardrail("https://staging.example.com")
+
+    # Conflicting env vars (staging + production) also fail closed
+    monkeypatch.setenv("LITEADS_ENV", "staging")
     monkeypatch.setenv("ENVIRONMENT", "production")
     with pytest.raises(PermissionError):
         check_production_guardrail("https://staging.example.com")
     monkeypatch.delenv("ENVIRONMENT", raising=False)
 
-    check_production_guardrail("https://staging.example.com")
-    check_production_guardrail("http://127.0.0.1:8000")
+    # 3. Valid staging env still rejects unallowlisted host (even without "prod" in hostname)
+    with pytest.raises(PermissionError):
+        check_production_guardrail("https://other-host.example.com")
 
+    # 4. Valid staging env + explicit allowlisted staging host qualifies for live staging
+    info = check_production_guardrail("https://staging.example.com")
+    assert info["target_mode"] == "staging"
+    assert info["release_qualifying"] is True
+
+    # CLI override --allowed-staging-hosts also works when env var is unset
+    monkeypatch.delenv("STAGING_SOAK_ALLOWED_HOSTS", raising=False)
+    info_cli = check_production_guardrail(
+        "https://staging-eu.internal:8443",
+        allowed_staging_hosts="staging-eu.internal",
+    )
+    assert info_cli["target_mode"] == "staging"
+    assert info_cli["release_qualifying"] is True
+
+    # 5. Localhost testing with --allow-localhost is usable but strictly non-release-qualifying
+    monkeypatch.delenv("LITEADS_ENV", raising=False)
+    local_info = check_production_guardrail("http://127.0.0.1:8000", allow_localhost=True)
+    assert local_info["target_mode"] == "localhost"
+    assert local_info["release_qualifying"] is False
+
+    # --allow-localhost still refuses remote hostnames and production env
+    with pytest.raises(PermissionError):
+        check_production_guardrail("https://staging.example.com", allow_localhost=True)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    with pytest.raises(PermissionError):
+        check_production_guardrail("http://127.0.0.1:8000", allow_localhost=True)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+
+    # 6. --dry-run executes 0 network calls and is NEVER release-qualifying evidence
     report_path = tmp_path / "soak_dry_run.json"
-    rc_ok = soak_main(["--dry-run", "--base-url", "http://127.0.0.1:8000", "--output-json", str(report_path)])
+    rc_ok = soak_main(
+        ["--dry-run", "--allow-localhost", "--base-url", "http://127.0.0.1:8000", "--output-json", str(report_path)]
+    )
     assert rc_ok == 0
     dry_report = json.loads(report_path.read_text(encoding="utf-8"))
     assert dry_report["mode"] == "dry_run"
     assert dry_report["network_calls_made"] == 0
     assert dry_report["guardrail"] == "passed"
+    assert dry_report["release_qualifying"] is False
+    assert dry_report["summary"]["passed"] is False
+    assert dry_report["summary"]["release_qualifying"] is False
 
-    rc_blocked = soak_main(["--dry-run", "--base-url", "https://prod.bharattech.com"])
+    # Staging --dry-run validates staging identity + allowlist and still reports release_qualifying=False
+    monkeypatch.setenv("LITEADS_ENV", "staging")
+    rc_staging_dry = soak_main(
+        [
+            "--dry-run",
+            "--base-url",
+            "https://staging.example.com",
+            "--allowed-staging-hosts",
+            "staging.example.com",
+            "--output-json",
+            str(report_path),
+        ]
+    )
+    assert rc_staging_dry == 0
+    staging_dry_report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert staging_dry_report["mode"] == "dry_run"
+    assert staging_dry_report["network_calls_made"] == 0
+    assert staging_dry_report["release_qualifying"] is False
+
+    # Unallowlisted host during --dry-run is blocked
+    rc_blocked = soak_main(["--dry-run", "--base-url", "https://api.example.com"])
     assert rc_blocked != 0
 
 
-def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_with_mock_transport():
-    """Verify run_soak executes ad request -> signed click -> test conversion + health polls via httpx MockTransport."""
-    from scripts.staging_soak_test import run_soak
-
-    seen = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
-
+def _make_soak_mock_handler(
+    seen: dict[str, int],
+    *,
+    include_click_url: bool = True,
+    include_click_token: bool = True,
+    outbox_status: int = 200,
+    ready_status: int = 200,
+):
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/api/v1/ad/request" and request.method == "POST":
             seen["ad"] += 1
+            tracking: dict[str, str] = {
+                "impression_url": "https://staging.example.com/api/v1/event/track?type=impression&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef",
+                "conversion_url": "https://staging.example.com/api/v1/event/conversion",
+            }
+            if include_click_url:
+                tracking["click_url"] = (
+                    "https://staging.example.com/api/v1/event/track?type=click&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef"
+                )
+            if include_click_token:
+                tracking["click_token"] = "req_soak_001.1.1.1700000000.cafebabe"
             return httpx.Response(
                 200,
                 json={
@@ -277,12 +363,7 @@ def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_wit
                             "ad_id": "ad_1_1",
                             "campaign_id": 1,
                             "creative_id": 1,
-                            "tracking": {
-                                "impression_url": "https://staging.example.com/api/v1/event/track?type=impression&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef",
-                                "click_url": "https://staging.example.com/api/v1/event/track?type=click&req=req_soak_001&ad=ad_1_1&slot=staging_soak_slot&sig=1700000000.deadbeef",
-                                "conversion_url": "https://staging.example.com/api/v1/event/conversion",
-                                "click_token": "req_soak_001.1.1.1700000000.cafebabe",
-                            },
+                            "tracking": tracking,
                         }
                     ],
                     "count": 1,
@@ -303,12 +384,25 @@ def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_wit
             return httpx.Response(200, json={"success": True, "is_test": True})
         if path == "/health/ready":
             seen["ready"] += 1
-            return httpx.Response(200, json={"ready": True, "status": "ready"})
+            return httpx.Response(ready_status, json={"ready": ready_status == 200})
         if path == "/health/outbox":
             seen["outbox"] += 1
-            return httpx.Response(200, json={"status": "healthy"})
+            return httpx.Response(outbox_status, json={"status": "healthy" if outbox_status == 200 else "degraded"})
         return httpx.Response(404, json={"detail": "Unexpected route"})
 
+    return handler
+
+
+def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_with_mock_transport(monkeypatch):
+    """Verify happy-path full soak executes ad -> signed click -> conversion + health probes and qualifies."""
+    from scripts.staging_soak_test import run_soak
+
+    for env_var in ("ENVIRONMENT", "LITEADS_ENVIRONMENT", "LITEADS_TRACKING__SECRET", "LITEADS_TRACKING_SECRET"):
+        monkeypatch.delenv(env_var, raising=False)
+    monkeypatch.setenv("LITEADS_ENV", "staging")
+    monkeypatch.setenv("STAGING_SOAK_ALLOWED_HOSTS", "staging.example.com")
+
+    seen = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
     report = asyncio.run(
         run_soak(
             base_url="https://staging.example.com",
@@ -318,7 +412,7 @@ def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_wit
             conversion_qps=10.0,
             concurrency=8,
             health_interval_seconds=0.1,
-            transport=httpx.MockTransport(handler),
+            transport=httpx.MockTransport(_make_soak_mock_handler(seen)),
         )
     )
 
@@ -329,12 +423,192 @@ def test_staging_soak_harness_executes_signed_ad_click_conversion_and_health_wit
     assert seen["outbox"] >= 1
     assert report["workloads"]["ad_request"]["succeeded"] == seen["ad"]
     assert report["workloads"]["click"]["succeeded"] == seen["click"]
+    assert report["workloads"]["click"]["skipped"] == 0
+    assert report["workloads"]["click"]["skipped_unsigned"] == 0
     assert report["workloads"]["conversion"]["succeeded"] == seen["conversion"]
+    assert report["workloads"]["conversion"]["skipped"] == 0
+    assert report["workloads"]["conversion"]["skipped_unsigned"] == 0
     assert report["health_probes"]["ready_failures"] == 0
+    assert report["health_probes"]["outbox_failures"] == 0
     assert report["summary"]["overall_error_rate_pct"] == 0.0
+    assert report["summary"]["thresholds"]["max_outbox_failures"] == 0
+    assert report["summary"]["thresholds"]["max_ready_failures"] == 0
     assert report["summary"]["passed"] is True
-    # Ensure report is strictly JSON-serializable
+    assert report["summary"]["failure_reasons"] == []
+    assert report["release_qualifying"] is True
+    assert report["summary"]["release_qualifying"] is True
     json.dumps(report)
+
+
+def test_staging_soak_fails_on_outbox_health_failure_and_skipped_events(monkeypatch):
+    """Verify outbox failures, skipped clicks, skipped conversions, and partial workloads cannot false-pass."""
+    from scripts.staging_soak_test import run_soak
+
+    for env_var in ("ENVIRONMENT", "LITEADS_ENVIRONMENT", "LITEADS_TRACKING__SECRET", "LITEADS_TRACKING_SECRET"):
+        monkeypatch.delenv(env_var, raising=False)
+    monkeypatch.setenv("LITEADS_ENV", "staging")
+    monkeypatch.setenv("STAGING_SOAK_ALLOWED_HOSTS", "staging.example.com")
+
+    # 1. Outbox health failure must fail the soak even when ready checks & HTTP error rates are 0%
+    seen_outbox = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
+    outbox_report = asyncio.run(
+        run_soak(
+            base_url="https://staging.example.com",
+            duration_seconds=0.35,
+            ad_qps=20.0,
+            click_qps=15.0,
+            conversion_qps=10.0,
+            concurrency=8,
+            health_interval_seconds=0.1,
+            transport=httpx.MockTransport(_make_soak_mock_handler(seen_outbox, outbox_status=503)),
+        )
+    )
+    assert outbox_report["health_probes"]["ready_failures"] == 0
+    assert outbox_report["health_probes"]["outbox_failures"] >= 1
+    assert outbox_report["summary"]["overall_error_rate_pct"] == 0.0
+    assert outbox_report["summary"]["passed"] is False
+    assert outbox_report["release_qualifying"] is False
+    assert any("Outbox health check failures" in r for r in outbox_report["summary"]["failure_reasons"])
+
+    # 2. Click skipped due to missing signed click_url must fail full soak
+    seen_click = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
+    click_skip_report = asyncio.run(
+        run_soak(
+            base_url="https://staging.example.com",
+            duration_seconds=0.35,
+            ad_qps=20.0,
+            click_qps=15.0,
+            conversion_qps=10.0,
+            concurrency=8,
+            health_interval_seconds=0.1,
+            transport=httpx.MockTransport(_make_soak_mock_handler(seen_click, include_click_url=False)),
+        )
+    )
+    assert seen_click["click"] == 0
+    assert click_skip_report["workloads"]["click"]["skipped_unsigned"] >= 1
+    assert click_skip_report["workloads"]["click"]["skipped"] >= 1
+    assert click_skip_report["summary"]["passed"] is False
+    assert click_skip_report["release_qualifying"] is False
+    assert any("click" in r.lower() for r in click_skip_report["summary"]["failure_reasons"])
+
+    # 3. Conversion skipped due to missing click_token must fail full soak
+    seen_conv = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
+    conv_skip_report = asyncio.run(
+        run_soak(
+            base_url="https://staging.example.com",
+            duration_seconds=0.35,
+            ad_qps=20.0,
+            click_qps=15.0,
+            conversion_qps=10.0,
+            concurrency=8,
+            health_interval_seconds=0.1,
+            transport=httpx.MockTransport(_make_soak_mock_handler(seen_conv, include_click_token=False)),
+        )
+    )
+    assert seen_conv["conversion"] == 0
+    assert conv_skip_report["workloads"]["conversion"]["skipped_unsigned"] >= 1
+    assert conv_skip_report["summary"]["passed"] is False
+    assert conv_skip_report["release_qualifying"] is False
+    assert any("conversion" in r.lower() for r in conv_skip_report["summary"]["failure_reasons"])
+
+    # 4. Partial workload (--allow-partial-workload) executes only configured workloads and is NEVER release-qualifying
+    seen_partial = {"ad": 0, "click": 0, "conversion": 0, "ready": 0, "outbox": 0}
+    partial_report = asyncio.run(
+        run_soak(
+            base_url="https://staging.example.com",
+            duration_seconds=0.25,
+            ad_qps=20.0,
+            click_qps=0.0,
+            conversion_qps=0.0,
+            concurrency=4,
+            health_interval_seconds=0.1,
+            allow_partial_workload=True,
+            transport=httpx.MockTransport(_make_soak_mock_handler(seen_partial)),
+        )
+    )
+    assert seen_partial["ad"] >= 1
+    assert seen_partial["click"] == 0
+    assert partial_report["partial_workload"] is True
+    assert partial_report["release_qualifying"] is False
+    assert partial_report["summary"]["release_qualifying"] is False
+
+
+def test_staging_soak_rejects_invalid_cli_and_numeric_parameters(monkeypatch):
+    """Verify zero/negative numeric CLI parameters fail cleanly with non-zero exit / ValueError."""
+    from scripts.staging_soak_test import main as soak_main, validate_soak_parameters
+
+    monkeypatch.setenv("LITEADS_ENV", "staging")
+    monkeypatch.setenv("STAGING_SOAK_ALLOWED_HOSTS", "staging.example.com")
+
+    invalid_param_cases = [
+        {"duration_seconds": 0.0},
+        {"duration_seconds": -5.0},
+        {"concurrency": 0},
+        {"concurrency": -2},
+        {"health_interval_seconds": 0.0},
+        {"health_interval_seconds": -1.0},
+        {"timeout_seconds": 0.0},
+        {"ad_qps": -1.0},
+        {"click_qps": -0.5},
+        {"conversion_qps": -0.1},
+        {"ad_qps": 0.0},
+        {"click_qps": 0.0},
+        {"conversion_qps": 0.0},
+    ]
+    for override in invalid_param_cases:
+        kwargs = {
+            "duration_seconds": 1.0,
+            "ad_qps": 10.0,
+            "click_qps": 5.0,
+            "conversion_qps": 1.0,
+            "concurrency": 4,
+            "health_interval_seconds": 1.0,
+            "timeout_seconds": 5.0,
+            **override,
+        }
+        with pytest.raises(ValueError):
+            validate_soak_parameters(**kwargs)
+
+    # CLI exits non-zero on invalid numeric inputs (even under --dry-run)
+    for bad_args in (
+        ["--dry-run", "--allow-localhost", "--duration-seconds", "0"],
+        ["--dry-run", "--allow-localhost", "--duration-seconds", "-10"],
+        ["--dry-run", "--allow-localhost", "--ad-qps", "-1"],
+        ["--dry-run", "--allow-localhost", "--ad-qps", "0"],
+        ["--dry-run", "--allow-localhost", "--concurrency", "0"],
+        ["--dry-run", "--allow-localhost", "--health-interval-seconds", "0"],
+    ):
+        assert soak_main(bad_args) != 0
+
+
+def test_documented_soak_cli_flags_match_script():
+    """Verify staging_soak_test.py flags in Makefile and Runbook 10 match actual parser flags."""
+    soak_script = REPO_ROOT / "backend" / "scripts" / "staging_soak_test.py"
+    soak_flags = _get_argparse_flags(soak_script)
+    assert {
+        "--base-url",
+        "--allowed-staging-hosts",
+        "--allow-localhost",
+        "--allow-partial-workload",
+        "--duration-seconds",
+        "--ad-qps",
+        "--click-qps",
+        "--conversion-qps",
+        "--output-json",
+        "--dry-run",
+    }.issubset(soak_flags)
+
+    for doc_path in (
+        RUNBOOKS_DIR / "10_release_governance_and_soak_rehearsal.md",
+        REPO_ROOT / "backend" / "Makefile",
+    ):
+        content = doc_path.read_text(encoding="utf-8")
+        cmds = _extract_multiline_commands(content, r"python\s+.*staging_soak_test\.py")
+        assert cmds, f"Expected staging_soak_test.py command in {doc_path.name}"
+        for cmd in cmds:
+            used_flags = re.findall(r"(?<!\w)(--[a-zA-Z0-9][a-zA-Z0-9-]*)", cmd)
+            for flag in used_flags:
+                assert flag in soak_flags, f"Unsupported flag '{flag}' in {doc_path.name}: {cmd}"
 
 
 def test_runbook_security_accuracy_and_makefile_alignment():
