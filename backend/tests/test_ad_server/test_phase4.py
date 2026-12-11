@@ -281,10 +281,30 @@ class TestVerifyHmacSignature:
 
 @pytest.mark.asyncio
 class TestServeIframeEndpoint:
-    async def test_serve_returns_html(self, client: AsyncClient) -> None:
+    @staticmethod
+    async def _seed_active_slot(test_db) -> None:
+        from liteads.models import AdSlot, Publisher, Status
+
+        pub = Publisher(name="Phase4 Iframe Pub", status=Status.ACTIVE)
+        test_db.add(pub)
+        await test_db.flush()
+        slot = AdSlot(
+            publisher_id=pub.id,
+            slot_id="test_banner",
+            name="Test Banner",
+            status=Status.ACTIVE,
+            format=1,
+            width=300,
+            height=250,
+        )
+        test_db.add(slot)
+        await test_db.commit()
+
+    async def test_serve_returns_html(self, client: AsyncClient, test_db) -> None:
         """GET /api/v1/ad/serve should return HTML (even when no ads are served)."""
         from unittest.mock import AsyncMock, patch
 
+        await self._seed_active_slot(test_db)
         with patch(
             "liteads.ad_server.routers.ad.AdService.serve_ads",
             new_callable=AsyncMock,
@@ -294,9 +314,10 @@ class TestServeIframeEndpoint:
         assert resp.status_code == 200
         assert "text/html" in resp.headers.get("content-type", "")
 
-    async def test_serve_html_is_valid_structure(self, client: AsyncClient) -> None:
+    async def test_serve_html_is_valid_structure(self, client: AsyncClient, test_db) -> None:
         from unittest.mock import AsyncMock, patch
 
+        await self._seed_active_slot(test_db)
         with patch(
             "liteads.ad_server.routers.ad.AdService.serve_ads",
             new_callable=AsyncMock,

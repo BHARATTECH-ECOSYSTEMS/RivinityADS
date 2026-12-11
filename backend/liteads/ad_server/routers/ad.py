@@ -187,6 +187,70 @@ def _is_domain_match(request_host: str, authorized_domain: str) -> bool:
     return norm_req == norm_auth
 
 
+def _extract_strict_http_header_host(header_value: str | None) -> str | None:
+    """Strictly parse an Origin or Referer HTTP header and return its punycode hostname.
+
+    Rejects empty values, control chars, backslashes, userinfo (`@`), non-HTTP(S)
+    schemes, invalid ports, and unparseable hosts so crafted values such as
+    ``https://evil.com/@example.com`` or ``https://evil.com\\@example.com``
+    cannot bypass domain validation.
+    """
+    if not header_value or not isinstance(header_value, str):
+        return None
+    raw = header_value.strip()
+    if not raw or "\\" in raw or any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in raw):
+        return None
+
+    try:
+        parsed = urlparse(raw)
+        _ = parsed.port
+    except ValueError:
+        return None
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        return None
+    if not parsed.netloc or "@" in parsed.netloc or parsed.username is not None or parsed.password is not None:
+        return None
+    if not parsed.hostname:
+        return None
+
+    host = parsed.hostname.strip().rstrip(".").lower()
+    if not host:
+        return None
+    try:
+        return host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
+
+
+def _normalize_target_domain(domain_or_url: str | None) -> str | None:
+    """Normalize a stored publisher property domain or site_url to an ASCII hostname."""
+    if not domain_or_url or not isinstance(domain_or_url, str):
+        return None
+    raw = domain_or_url.strip()
+    if not raw or "\\" in raw or "@" in raw or any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in raw):
+        return None
+
+    candidate = raw if "://" in raw else f"https://{raw}"
+    return _extract_strict_http_header_host(candidate)
+
+
+def _sanitize_iframe_http_url(url: str | None, fallback: str) -> str:
+    """Allow only http/https URLs without control characters for iframe creative rendering."""
+    if not url or not isinstance(url, str):
+        return fallback
+    clean = url.strip()
+    if not clean or any(ord(ch) < 32 or ord(ch) == 127 for ch in clean):
+        return fallback
+    try:
+        parsed = urlparse(clean)
+    except ValueError:
+        return fallback
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return fallback
+    return clean
+
+
 def get_ad_service(session: AsyncSession = Depends(get_session)) -> AdService:
     """Dependency to get ad service."""
     return AdService(session)
@@ -665,11 +729,25 @@ async def serve_ad_iframe(
     Renders a lightweight HTML page that fires an impression pixel immediately
     and wraps the creative in a click-tracking link.  Suitable for embedding
     in ``<iframe>`` tags on any website with zero JS dependency.
+
+    Validation & Header Policy (fail-closed):
+    - Missing ``AdSlot`` returns 404; inactive slot/publisher/property returns 400;
+      unverified property returns 403; unexpected validation/DB errors return 503
+      with a correlation ID logged server-side and never invoke ``serve_ads()``.
+    - ``Origin`` and ``Referer`` are advisory origin-binding signals, not strong
+      authentication (S2S integrations requiring strict headerless auth must use
+      ``POST /api/v1/ad/request``). When ``target_domain`` is configured and BOTH
+      ``Referer`` and ``Origin`` are absent (e.g. ``Referrer-Policy: no-referrer``
+      or privacy browsers), the request is permitted after mandatory server-side
+      slot/publisher/property checks pass. Whenever either ``Origin`` or
+      ``Referer`` IS present, it is independently parsed and rejected with 403
+      if empty, malformed, or mismatched against ``target_domain``.
     """
     from liteads.schemas.request import DeviceInfo
 
     request_id = generate_request_id()
-    base_url = str(request.base_url).rstrip("/") if request else ""
+    raw_base_url = str(request.base_url).rstrip("/") if request else ""
+    base_url = _sanitize_iframe_http_url(raw_base_url, "") if raw_base_url else ""
 
     ad_req = AdRequest(
         slot_id=slot_id,
@@ -680,53 +758,96 @@ async def serve_ad_iframe(
     if request and request.client and ad_req.geo and not ad_req.geo.ip:
         ad_req.geo.ip = request.client.host
 
-    # Normalized domain validation for publisher property or site_url (Task C)
+    # Fail-closed slot, publisher, property, and domain validation
     try:
         from sqlalchemy import select
-        from sqlalchemy.orm import selectinload
+
         slot_res = await ad_service.session.execute(
             select(AdSlot)
             .options(selectinload(AdSlot.publisher), selectinload(AdSlot.property))
             .where(AdSlot.slot_id == slot_id)
         )
         slot = slot_res.scalar_one_or_none()
-        if slot:
-            if slot.status != Status.ACTIVE:
-                logger.warning("iframe_slot_inactive", slot_id=slot_id)
-                return HTMLResponse(content="<!-- slot inactive -->", status_code=400)
-            if slot.publisher and slot.publisher.status != Status.ACTIVE:
-                logger.warning("iframe_publisher_inactive_or_suspended", slot_id=slot_id)
-                return HTMLResponse(content="<!-- publisher inactive or suspended -->", status_code=400)
-            if slot.property and slot.property.status != Status.ACTIVE:
-                logger.warning("iframe_property_inactive_or_suspended", slot_id=slot_id)
-                return HTMLResponse(content="<!-- publisher property inactive or suspended -->", status_code=400)
-            if slot.property and slot.property.verification_status != "VERIFIED":
-                logger.warning("iframe_property_not_verified", slot_id=slot_id)
-                return HTMLResponse(content="<!-- publisher property not verified -->", status_code=403)
 
-        if slot and request:
-            target_domain = (
-                (slot.property.domain if slot.property and slot.property.domain else None)
-                or (slot.publisher.site_url if slot.publisher else None)
+        if slot is None:
+            logger.warning("iframe_slot_not_found", correlation_id=request_id, slot_id=slot_id)
+            return HTMLResponse(content="<!-- slot not found -->", status_code=404)
+
+        if slot.status != Status.ACTIVE:
+            logger.warning("iframe_slot_inactive", correlation_id=request_id, slot_id=slot_id)
+            return HTMLResponse(content="<!-- slot inactive -->", status_code=400)
+
+        if slot.publisher is None or slot.publisher.status != Status.ACTIVE:
+            logger.warning(
+                "iframe_publisher_inactive_or_suspended",
+                correlation_id=request_id,
+                slot_id=slot_id,
             )
-            if target_domain:
-                referer = request.headers.get("referer") or request.headers.get("origin")
-                if referer:
-                    ref_host = _extract_and_normalize_host(referer)
-                    if not ref_host or not _is_domain_match(ref_host, target_domain):
+            return HTMLResponse(content="<!-- publisher inactive or suspended -->", status_code=400)
+
+        if slot.property_id is not None and (slot.property is None or slot.property.status != Status.ACTIVE):
+            logger.warning(
+                "iframe_property_inactive_or_suspended",
+                correlation_id=request_id,
+                slot_id=slot_id,
+            )
+            return HTMLResponse(content="<!-- publisher property inactive or suspended -->", status_code=400)
+
+        if slot.property and slot.property.verification_status != "VERIFIED":
+            logger.warning("iframe_property_not_verified", correlation_id=request_id, slot_id=slot_id)
+            return HTMLResponse(content="<!-- publisher property not verified -->", status_code=403)
+
+        target_domain = (
+            (slot.property.domain if slot.property and slot.property.domain else None)
+            or (slot.publisher.site_url if slot.publisher else None)
+        )
+        if target_domain:
+            target_host = _normalize_target_domain(target_domain)
+            if not target_host:
+                logger.warning(
+                    "iframe_invalid_target_domain_config",
+                    correlation_id=request_id,
+                    slot_id=slot_id,
+                )
+                return HTMLResponse(content="<!-- domain configuration invalid -->", status_code=403)
+
+            if request is not None:
+                # Validate each present Origin/Referer independently; allow headerless GET
+                # iframes (Referrer-Policy: no-referrer / privacy browsers) only after the
+                # mandatory server-side slot/publisher/property checks above succeed.
+                present_headers = [
+                    (hdr_name, request.headers.get(hdr_name))
+                    for hdr_name in ("origin", "referer")
+                    if hdr_name in request.headers
+                ]
+                for hdr_name, hdr_val in present_headers:
+                    parsed_host = _extract_strict_http_header_host(hdr_val)
+                    if not parsed_host or parsed_host != target_host:
                         logger.warning(
                             "domain_validation_failed",
+                            correlation_id=request_id,
                             slot=slot_id,
-                            target_domain=target_domain,
-                            referer=referer,
-                            ref_host=ref_host,
+                            header=hdr_name,
+                            target_domain=target_host,
+                            parsed_host=parsed_host,
                         )
                         return HTMLResponse(
                             content="<!-- domain validation failed -->",
                             status_code=403,
                         )
-    except Exception:
-        pass
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error(
+            "iframe_validation_error",
+            correlation_id=request_id,
+            slot_id=slot_id,
+            error_type=type(exc).__name__,
+        )
+        return HTMLResponse(
+            content="<!-- service temporarily unavailable -->",
+            status_code=503,
+        )
 
     candidates = await ad_service.serve_ads(request=ad_req, request_id=request_id)
 
@@ -738,7 +859,7 @@ async def serve_ad_iframe(
 
     c = candidates[0]
     ad_id = f"ad_{c.campaign_id}_{c.creative_id}"
-    slot_q = quote(slot_id)
+    slot_q = quote(slot_id, safe="")
 
     sig_param = ""
     try:
@@ -748,12 +869,18 @@ async def serve_ad_iframe(
     except Exception:
         pass
 
-    imp_url = f"{base_url}/api/v1/event/track?type=impression&req={request_id}&ad={ad_id}&slot={slot_q}{sig_param}"
-    clk_url = f"{base_url}/api/v1/event/track?type=click&req={request_id}&ad={ad_id}&slot={slot_q}{sig_param}"
-    landing = html_lib.escape(c.landing_url or "#", quote=True)
+    imp_url = html_lib.escape(
+        f"{base_url}/api/v1/event/track?type=impression&req={request_id}&ad={ad_id}&slot={slot_q}{sig_param}",
+        quote=True,
+    )
+    clk_url = html_lib.escape(
+        f"{base_url}/api/v1/event/track?type=click&req={request_id}&ad={ad_id}&slot={slot_q}{sig_param}",
+        quote=True,
+    )
+    landing = html_lib.escape(_sanitize_iframe_http_url(c.landing_url, "#"), quote=True)
     title = html_lib.escape(c.title or "Advertisement", quote=True)
     description = html_lib.escape(c.description or "", quote=True)
-    image_url = html_lib.escape(c.image_url or "", quote=True)
+    image_url = html_lib.escape(_sanitize_iframe_http_url(c.image_url, ""), quote=True)
     creative_w = w or c.width or 300
     creative_h = h or c.height or 250
 
@@ -761,7 +888,7 @@ async def serve_ad_iframe(
         creative_html = (
             f'<div class="ad-container" style="position:relative;display:inline-block;overflow:hidden;border-radius:4px;">'
             f'<a href="{landing}" target="_blank" rel="noopener sponsored" '
-            f'onclick="t(\'{clk_url}\')">'
+            f'data-track-url="{clk_url}" onclick="t(this.getAttribute(\'data-track-url\'))">'
             f'<img src="{image_url}" width="{creative_w}" height="{creative_h}" '
             f'alt="{title}" style="border:0;display:block;max-width:100%;height:auto;" loading="lazy"/>'
             f'</a>'
@@ -772,7 +899,7 @@ async def serve_ad_iframe(
         # Native fallback (text-only)
         creative_html = (
             f'<a href="{landing}" target="_blank" rel="noopener sponsored" '
-            f'onclick="t(\'{clk_url}\')" '
+            f'data-track-url="{clk_url}" onclick="t(this.getAttribute(\'data-track-url\'))" '
             f'style="display:block;padding:8px;font-family:sans-serif;'
             f'border:1px solid #ddd;border-radius:4px;text-decoration:none;color:#000;">'
             f'<strong>{title}</strong><br/>'
