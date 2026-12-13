@@ -10,12 +10,21 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 def _validate_https_url(v: str | None) -> str | None:
     if not v:
         return v
-    parsed = urlparse(v.strip())
+    clean = v.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in clean) or "\\" in clean:
+        raise ValueError("URL must not contain control characters or backslashes")
+    try:
+        parsed = urlparse(clean)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed URL: {exc}") from exc
     if parsed.scheme.lower() != "https":
         raise ValueError("Only HTTPS URLs are allowed")
-    if not parsed.netloc:
+    if not parsed.netloc or not parsed.hostname:
         raise ValueError("Invalid URL: missing host")
-    return v.strip()
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise ValueError("URL must not contain embedded user credentials")
+    return clean
 
 
 class ORMModel(BaseModel):

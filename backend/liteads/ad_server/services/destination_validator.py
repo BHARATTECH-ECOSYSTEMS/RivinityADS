@@ -23,7 +23,13 @@ from urllib.parse import urlparse, urlunparse, urljoin
 import httpx
 
 from liteads.common.logger import get_logger
-from liteads.common.ssrf import is_ip_allowed, SSRFSafeTransport, BLOCKED_DOMAIN_SUFFIXES, BLOCKED_HOSTNAMES
+from liteads.common.ssrf import (
+    BLOCKED_DOMAIN_SUFFIXES,
+    BLOCKED_HOSTNAMES,
+    SSRFSafeTransport,
+    is_ambiguous_numeric_ip,
+    is_ip_allowed,
+)
 
 logger = get_logger(__name__)
 
@@ -89,9 +95,15 @@ def normalize_destination_url(url: str) -> str:
             "Destination URL exceeds maximum length (2048 characters)",
             code="URL_TOO_LONG",
         )
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in clean_url) or "\\" in clean_url:
+        raise DestinationValidationError(
+            "Destination URL contains forbidden control characters or backslashes",
+            code="MALFORMED_URL",
+        )
 
     try:
         parsed = urlparse(clean_url)
+        _ = parsed.port
     except Exception as exc:
         raise DestinationValidationError(
             f"Malformed destination URL: {exc}", code="MALFORMED_URL"
@@ -175,6 +187,12 @@ def validate_hostname_ssrf(host: str) -> None:
         return
     except ValueError:
         pass  # It's a hostname, not a raw IP literal
+
+    if is_ambiguous_numeric_ip(host_clean):
+        raise DestinationValidationError(
+            f"Destination host '{host_clean}' uses a non-canonical or ambiguous numeric IP representation",
+            code="SSRF_INVALID_IP",
+        )
 
     # Single-label hosts (e.g. 'localhost', 'internal', 'intranet')
     if "." not in host_clean:

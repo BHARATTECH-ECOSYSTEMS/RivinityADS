@@ -495,3 +495,61 @@ async def test_ssrf_safe_backend_blocks_mixed_addresses_at_connect():
     with patch("asyncio.get_running_loop", return_value=mock_loop):
         with pytest.raises(SSRFConnectionError, match="prohibited address"):
             await backend.connect_tcp("mixed-host.com", 443)
+
+
+@pytest.mark.parametrize(
+    "smuggled_url",
+    [
+        "https://example.com/\tpath",
+        "https://example.com\r\nSet-Cookie: a=b",
+        "https://example.com/\\path",
+        "https://evil.com\\@trusted.com/hook",
+        "https://[::1",
+        "https://trusted.com@evil.com/hook",
+    ],
+)
+def test_validate_destination_url_rejects_control_chars_backslashes_and_malformed_urls(smuggled_url):
+    """validate_destination_url must reject ASCII control chars, backslashes, userinfo, and malformed IPv6."""
+    with pytest.raises(SSRFValidationError):
+        validate_destination_url(smuggled_url, resolve_dns=False)
+
+
+@pytest.mark.parametrize(
+    "bypass_ip_url",
+    [
+        "https://0177.0.0.1/landing",
+        "https://127.1/landing",
+        "https://2130706433/landing",
+        "https://0x7f000001/landing",
+        "https://127.0.0.1/landing",
+        "https://[::1]/landing",
+        "https://[::ffff:127.0.0.1]/landing",
+        "https://169.254.169.254/latest/meta-data",
+        "https://example.com/\tpath",
+        "https://evil.com\\@trusted.com/landing",
+    ],
+)
+def test_destination_validator_prevalidate_blocks_noncanonical_ips_and_smuggling(bypass_ip_url):
+    """DestinationValidator.normalize_and_prevalidate must reject octal/shorthand/decimal/hex IPs and control chars."""
+    from liteads.ad_server.services.destination_validator import DestinationValidator
+
+    res = DestinationValidator.normalize_and_prevalidate(bypass_ip_url)
+    assert res.is_valid is False
+
+
+@pytest.mark.parametrize(
+    "benign_at_url",
+    [
+        "https://example.com/@brand",
+        "https://example.com/landing?ref=a@b.com",
+    ],
+)
+def test_ssrf_and_destination_validators_allow_benign_at_in_path_and_query(benign_at_url):
+    """Legitimate @ in path or query is allowed while userinfo in netloc remains blocked."""
+    from liteads.ad_server.services.destination_validator import DestinationValidator
+
+    parsed = validate_destination_url(benign_at_url, resolve_dns=False)
+    assert parsed.hostname == "example.com"
+    res = DestinationValidator.normalize_and_prevalidate(benign_at_url)
+    assert res.is_valid is True
+

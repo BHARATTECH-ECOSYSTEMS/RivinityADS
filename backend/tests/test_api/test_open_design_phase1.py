@@ -717,3 +717,192 @@ async def test_project_lifecycle_with_schema_v2(client: AsyncClient, test_db):
     res_live_restored = await client.get("/sites/e2e-showcase")
     assert "Next-Gen AI Publishing" in res_live_restored.text
     assert "Version 2 Headline" not in res_live_restored.text
+
+
+# ---------------------------------------------------------------------------
+# 11. Adversarial Path-Expression & Symlink Regression Matrix (Prompt 3)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "evil_path",
+    [
+        "../secret.txt",
+        "../secret.html",
+        "a/../../secret.txt",
+        "a/../../secret.html",
+        "..\\secret.txt",
+        "..\\secret.html",
+        "a\\../..\\secret.html",
+        "/etc/passwd",
+        "/etc/passwd.html",
+        "C:\\Windows\\win.ini",
+        "C:\\Windows\\win.html",
+        "C:/temp/x.html",
+        "C:foo.html",
+        "\\\\server\\share\\x.html",
+        "index.html\x00.png",
+        "index\n.html",
+        "index\r.html",
+        "index\t.html",
+        "%2e%2e%2fsecret.html",
+        "%2e%2e%5csecret.html",
+        "%252e%252e%252fsecret.html",
+        "assets/%2e%2e/secret.html",
+    ],
+)
+async def test_website_storage_rejects_adversarial_path_matrix(tmp_path: Path, evil_path: str):
+    """All traversal, absolute, drive-letter, UNC, control-char, and encoded paths fail closed."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    with pytest.raises((PathTraversalError, InvalidFileTypeError)):
+        service.resolve_safe_path(1, 1, evil_path, must_exist=False)
+
+
+@pytest.mark.parametrize(
+    "benign_path",
+    [
+        "index.html",
+        "assets/logo.png",
+        "css/main.css",
+        "assets/hero%20banner.png",
+    ],
+)
+async def test_website_storage_allows_benign_relative_paths(tmp_path: Path, benign_path: str):
+    """Legitimate relative paths and benign percent-encodings remain accepted inside project root."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    project_root = service.get_project_dir(1, 1)
+    resolved = service.resolve_safe_path(1, 1, benign_path, must_exist=False)
+    assert resolved.is_relative_to(project_root)
+
+
+async def test_website_storage_rejects_bool_and_invalid_tenant_ids(tmp_path: Path):
+    """get_project_dir must reject booleans, zero/negative IDs, and non-integer strings."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    for bad_uid, bad_pid in [
+        (True, 1),
+        (1, True),
+        (False, 1),
+        (0, 1),
+        (-1, 1),
+        (1, 0),
+        ("../1", 1),
+        (1, "../1"),
+    ]:
+        with pytest.raises((ValueError, PathTraversalError)):
+            service.get_project_dir(bad_uid, bad_pid)
+
+
+async def test_website_storage_rejects_symlink_file_subdir_write_and_delete(tmp_path: Path):
+    """Symlinked files and subdirectories outside project root cannot be read, written, or deleted."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    p_dir = service.get_project_dir(10, 20)
+    p_dir.mkdir(parents=True, exist_ok=True)
+
+    outside_file = tmp_path / "outside.html"
+    outside_file.write_text("SECRET_FILE")
+    outside_dir = tmp_path / "outside_dir"
+    outside_dir.mkdir()
+    outside_nested = outside_dir / "leak.html"
+    outside_nested.write_text("SECRET_DIR")
+
+    sym_file = p_dir / "sym_file.html"
+    sym_dir = p_dir / "sym_dir"
+    try:
+        os.symlink(outside_file, sym_file)
+        os.symlink(outside_dir, sym_dir)
+    except OSError as exc:
+        pytest.skip(f"OS environment lacks symlink creation privilege: {exc}")
+
+    with pytest.raises((SymlinkEscapeError, PathTraversalError)):
+        service.read_file(10, 20, "sym_file.html")
+    with pytest.raises((SymlinkEscapeError, PathTraversalError)):
+        service.save_file(10, 20, "sym_dir/new_write.html", b"<p>pwn</p>")
+    assert not (outside_dir / "new_write.html").exists()
+    with pytest.raises((SymlinkEscapeError, PathTraversalError)):
+        service.read_file(10, 20, "sym_dir/leak.html")
+    with pytest.raises((SymlinkEscapeError, PathTraversalError)):
+        service.delete_file(10, 20, "sym_file.html")
+    assert outside_file.exists()
+    assert outside_nested.exists()
+
+
+async def test_website_storage_blocks_sibling_prefix_collision_and_pre_resolve_sinks(
+    tmp_path: Path, monkeypatch
+):
+    """Lexical normpath + trailing-sep prefix guards block sibling prefix collisions before filesystem sinks."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    project_root = service.get_project_dir(1, 1)
+    project_root.mkdir(parents=True, exist_ok=True)
+
+    sibling_evil = project_root.parent / f"{project_root.name}_evil"
+    sibling_evil.mkdir(parents=True, exist_ok=True)
+    evil_file = sibling_evil / "secret.html"
+    evil_file.write_text("SIBLING_SECRET")
+
+    # Confirm sibling file shares the raw string prefix without trailing separator.
+    assert str(evil_file).startswith(str(project_root))
+
+    # 1. Normal call rejects sibling traversal.
+    with pytest.raises(PathTraversalError):
+        service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+
+    # 2. Even if token validation were bypassed, lexical normpath + trailing-sep prefix blocks
+    # before os.path.islink or Path.resolve are called.
+    islink_calls: list[str] = []
+    orig_islink = os.path.islink
+
+    def tracked_islink(path: str | os.PathLike[str]) -> bool:
+        islink_calls.append(os.fspath(path))
+        return orig_islink(path)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(os.path, "islink", tracked_islink)
+        mp.setattr(
+            service,
+            "_validate_relative_path_tokens",
+            lambda _p: ("../1_evil/secret.html", ["../1_evil/secret.html"]),
+        )
+        with pytest.raises(PathTraversalError):
+            service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+        assert islink_calls == []
+
+    # 3. Pre-.resolve() lexical guard blocks candidate_str even with an empty parts list.
+    resolve_calls: list[str] = []
+    orig_resolve = Path.resolve
+
+    def tracked_resolve(self_path: Path, *args, **kwargs) -> Path:
+        resolve_calls.append(self_path.name)
+        return orig_resolve(self_path, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "resolve", tracked_resolve)
+        mp.setattr(
+            service,
+            "_validate_relative_path_tokens",
+            lambda _p: ("../1_evil/secret.html", []),
+        )
+        with pytest.raises(PathTraversalError):
+            service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+        assert "secret.html" not in resolve_calls
+
+    # 4. Post-.resolve() canonical boundary guard rejects sibling resolution even if lexical passed.
+    def spoofed_resolve(self_path: Path, *args, **kwargs) -> Path:
+        if self_path.name == "decoy.html":
+            return evil_file
+        return orig_resolve(self_path, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "resolve", spoofed_resolve)
+        with pytest.raises(PathTraversalError):
+            service.read_file(1, 1, "decoy.html")
+
+

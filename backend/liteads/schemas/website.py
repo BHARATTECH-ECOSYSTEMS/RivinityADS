@@ -6,6 +6,7 @@ import html
 from html.parser import HTMLParser
 import re
 from typing import Any, Literal
+from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -69,16 +70,54 @@ def sanitize_and_validate_text(v: str | None, field_name: str = "text") -> str |
 
 
 def validate_safe_url(url: str | None, field_name: str = "url") -> str | None:
-    """Validate that URLs use safe protocols and no executable schemes."""
+    """Validate that URLs use safe protocols and reject control chars, authority confusion, and protocol-relative forms."""
     if not url:
         return None
+    if not isinstance(url, str):
+        raise ValueError(f"Invalid URL type for '{field_name}'.")
     url_stripped = url.strip()
+    if not url_stripped:
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in url_stripped):
+        raise ValueError(f"Control characters are forbidden in '{field_name}'.")
+    if any(ch in url_stripped for ch in ("<", ">", '"', "'", "\\")):
+        raise ValueError(f"Unsafe characters detected in '{field_name}'.")
     if any(pattern.search(url_stripped) for pattern in DISALLOWED_SCRIPT_PATTERNS):
         raise ValueError(f"Unsafe script or scheme in '{field_name}'.")
-    if url_stripped.startswith(("/", "http://", "https://", "mailto:", "tel:")):
+
+    lowered = url_stripped.lower()
+    if lowered.startswith("#"):
+        if not re.match(r"^#[A-Za-z0-9_.\-]*$", url_stripped):
+            raise ValueError(f"Invalid fragment anchor in '{field_name}'.")
         return url_stripped
+
+    if lowered.startswith("/"):
+        if lowered.startswith("//"):
+            raise ValueError(f"Protocol-relative URLs are not permitted in '{field_name}'.")
+        return url_stripped
+
+    if lowered.startswith(("http://", "https://")):
+        try:
+            parsed = urlparse(url_stripped)
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError(f"Malformed URL in '{field_name}': {exc}") from exc
+        if parsed.scheme.lower() not in ("http", "https"):
+            raise ValueError(f"Unsupported scheme in '{field_name}'.")
+        if not parsed.netloc or not parsed.hostname:
+            raise ValueError(f"URL in '{field_name}' must specify a valid host.")
+        if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+            raise ValueError(f"Embedded userinfo is not permitted in '{field_name}'.")
+        return url_stripped
+
+    if lowered.startswith(("mailto:", "tel:")):
+        target = url_stripped.split(":", 1)[1].strip()
+        if not target:
+            raise ValueError(f"Empty target in '{field_name}'.")
+        return url_stripped
+
     raise ValueError(
-        f"'{field_name}' must begin with http://, https://, mailto:, tel:, or a relative path (/)."
+        f"'{field_name}' must begin with http://, https://, mailto:, tel:, #, or a single-slash relative path (/)."
     )
 
 
