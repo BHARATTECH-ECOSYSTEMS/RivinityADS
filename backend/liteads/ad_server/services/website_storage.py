@@ -89,8 +89,18 @@ class WebsiteStorageService:
         if isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
             raise ValueError(f"Invalid project_id: {project_id}")
 
-        p_dir = (self.base_dir / str(owner_user_id) / str(project_id)).resolve()
+        base_str = str(self.base_dir)
+        base_prefix = base_str if base_str.endswith(os.sep) else base_str + os.sep
+        candidate_dir = os.path.normpath(
+            os.path.join(base_str, str(owner_user_id), str(project_id))
+        )
+        if not candidate_dir.startswith(base_prefix):
+            raise PathTraversalError("Project directory resolution escaped storage base.")
+
+        p_dir = Path(candidate_dir).resolve()
         if not p_dir.is_relative_to(self.base_dir):
+            raise PathTraversalError("Project directory resolution escaped storage base.")
+        if not os.path.normpath(str(p_dir)).startswith(base_prefix):
             raise PathTraversalError("Project directory resolution escaped storage base.")
         return p_dir
 
@@ -143,11 +153,14 @@ class WebsiteStorageService:
         - Rejection of null bytes and control characters
         - Rejection of leading slashes, UNC paths, and drive letters
         - Rejection of traversal components ('..') including URL-encoded forms
+        - Lexical normalization and prefix containment before every filesystem call
         - Symlink escape verification across all directory levels under project root
-        - Canonicalization boundary check via is_relative_to
+        - Canonicalization boundary check via is_relative_to and trailing-separator prefix
         - Extension allowlist verification
         """
         project_root = self.get_project_dir(owner_user_id, project_id)
+        root_str = str(project_root)
+        root_prefix = root_str if root_str.endswith(os.sep) else root_str + os.sep
         clean_path, parts = self._validate_relative_path_tokens(relative_path)
 
         # Extension check
@@ -158,18 +171,34 @@ class WebsiteStorageService:
                 f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
             )
 
-        # Symlink verification BEFORE .resolve() so symlinks cannot be silently dereferenced
-        current = project_root
+        # Lexical containment and symlink verification BEFORE .resolve() so symlinks cannot be dereferenced
+        current_rel = ""
         for part in parts:
-            current = current / part
-            if current.is_symlink():
+            current_rel = part if not current_rel else os.path.join(current_rel, part)
+            step_path = os.path.normpath(os.path.join(root_str, current_rel))
+            if not step_path.startswith(root_prefix):
+                raise PathTraversalError(
+                    f"Path traversal sequence detected in '{relative_path}'."
+                )
+            if os.path.islink(step_path):
                 raise SymlinkEscapeError(
-                    f"Symlink at '{current.name}' is not permitted inside project storage."
+                    f"Symlink at '{os.path.basename(step_path)}' is not permitted inside project storage."
                 )
 
-        # Build absolute candidate path and verify canonical boundary
-        target_path = (project_root / clean_path).resolve()
+        # Lexical containment before .resolve(), then canonical boundary check
+        candidate_str = os.path.normpath(os.path.join(root_str, clean_path))
+        if not candidate_str.startswith(root_prefix):
+            raise PathTraversalError(
+                f"Resolved path escaped project root: '{relative_path}'."
+            )
+
+        target_path = Path(candidate_str).resolve()
         if not target_path.is_relative_to(project_root):
+            raise PathTraversalError(
+                f"Resolved path escaped project root: '{relative_path}'."
+            )
+        resolved_str = os.path.normpath(str(target_path))
+        if not resolved_str.startswith(root_prefix):
             raise PathTraversalError(
                 f"Resolved path escaped project root: '{relative_path}'."
             )

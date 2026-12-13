@@ -832,3 +832,77 @@ async def test_website_storage_rejects_symlink_file_subdir_write_and_delete(tmp_
     assert outside_file.exists()
     assert outside_nested.exists()
 
+
+async def test_website_storage_blocks_sibling_prefix_collision_and_pre_resolve_sinks(
+    tmp_path: Path, monkeypatch
+):
+    """Lexical normpath + trailing-sep prefix guards block sibling prefix collisions before filesystem sinks."""
+    from liteads.ad_server.services.website_storage import WebsiteStorageService
+
+    service = WebsiteStorageService(base_path=tmp_path / "storage")
+    project_root = service.get_project_dir(1, 1)
+    project_root.mkdir(parents=True, exist_ok=True)
+
+    sibling_evil = project_root.parent / f"{project_root.name}_evil"
+    sibling_evil.mkdir(parents=True, exist_ok=True)
+    evil_file = sibling_evil / "secret.html"
+    evil_file.write_text("SIBLING_SECRET")
+
+    # Confirm sibling file shares the raw string prefix without trailing separator.
+    assert str(evil_file).startswith(str(project_root))
+
+    # 1. Normal call rejects sibling traversal.
+    with pytest.raises(PathTraversalError):
+        service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+
+    # 2. Even if token validation were bypassed, lexical normpath + trailing-sep prefix blocks
+    # before os.path.islink or Path.resolve are called.
+    islink_calls: list[str] = []
+    orig_islink = os.path.islink
+
+    def tracked_islink(path: str | os.PathLike[str]) -> bool:
+        islink_calls.append(os.fspath(path))
+        return orig_islink(path)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(os.path, "islink", tracked_islink)
+        mp.setattr(
+            service,
+            "_validate_relative_path_tokens",
+            lambda _p: ("../1_evil/secret.html", ["../1_evil/secret.html"]),
+        )
+        with pytest.raises(PathTraversalError):
+            service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+        assert islink_calls == []
+
+    # 3. Pre-.resolve() lexical guard blocks candidate_str even with an empty parts list.
+    resolve_calls: list[str] = []
+    orig_resolve = Path.resolve
+
+    def tracked_resolve(self_path: Path, *args, **kwargs) -> Path:
+        resolve_calls.append(self_path.name)
+        return orig_resolve(self_path, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "resolve", tracked_resolve)
+        mp.setattr(
+            service,
+            "_validate_relative_path_tokens",
+            lambda _p: ("../1_evil/secret.html", []),
+        )
+        with pytest.raises(PathTraversalError):
+            service.resolve_safe_path(1, 1, "../1_evil/secret.html", must_exist=True)
+        assert "secret.html" not in resolve_calls
+
+    # 4. Post-.resolve() canonical boundary guard rejects sibling resolution even if lexical passed.
+    def spoofed_resolve(self_path: Path, *args, **kwargs) -> Path:
+        if self_path.name == "decoy.html":
+            return evil_file
+        return orig_resolve(self_path, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "resolve", spoofed_resolve)
+        with pytest.raises(PathTraversalError):
+            service.read_file(1, 1, "decoy.html")
+
+
