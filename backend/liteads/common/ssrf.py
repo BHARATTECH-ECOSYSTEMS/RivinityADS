@@ -153,6 +153,18 @@ def is_ip_allowed(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     return True
 
 
+def is_ambiguous_numeric_ip(hostname: str) -> bool:
+    """Return True if hostname uses decimal, hex, octal, or shorthand IPv4 syntax."""
+    parts = hostname.split(".")
+    return (
+        hostname.isdigit()
+        or hostname.lower().startswith("0x")
+        or any(p.lower().startswith("0x") for p in parts)
+        or any(len(p) > 1 and p.startswith("0") and p.isdigit() for p in parts)
+        or all(p.isdigit() for p in parts)
+    )
+
+
 def validate_destination_url(
     url: str,
     *,
@@ -184,6 +196,10 @@ def validate_destination_url(
     if len(url_clean) < 8 or len(url_clean) > 2048:
         raise SSRFValidationError(
             "Webhook destination URL length must be between 8 and 2048 characters."
+        )
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in url_clean) or "\\" in url_clean:
+        raise SSRFValidationError(
+            "Webhook destination URL contains forbidden control characters or backslashes."
         )
 
     try:
@@ -245,14 +261,7 @@ def validate_destination_url(
 
     # Reject ambiguous or non-canonical numeric IP formats
     # (e.g. hex 0x7f000001, integer 2130706433, octal 0177.0.0.1, shorthand 127.1)
-    parts = hostname.split(".")
-    if (
-        hostname.isdigit()
-        or hostname.lower().startswith("0x")
-        or any(p.lower().startswith("0x") for p in parts)
-        or any(len(p) > 1 and p.startswith("0") and p.isdigit() for p in parts)
-        or all(p.isdigit() for p in parts)
-    ):
+    if is_ambiguous_numeric_ip(hostname):
         raise SSRFValidationError(
             "Webhook destination contains an invalid or ambiguous numeric IP representation."
         )

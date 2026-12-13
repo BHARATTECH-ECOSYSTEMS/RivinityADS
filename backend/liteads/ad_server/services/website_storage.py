@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import shutil
 from typing import Any
+from urllib.parse import unquote
 
 from liteads.common.logger import get_logger
 
@@ -83,15 +84,54 @@ class WebsiteStorageService:
 
     def get_project_dir(self, owner_user_id: int, project_id: int) -> Path:
         """Resolve and canonicalize the dedicated root directory for a project."""
-        if not isinstance(owner_user_id, int) or owner_user_id <= 0:
+        if isinstance(owner_user_id, bool) or not isinstance(owner_user_id, int) or owner_user_id <= 0:
             raise ValueError(f"Invalid owner_user_id: {owner_user_id}")
-        if not isinstance(project_id, int) or project_id <= 0:
+        if isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
             raise ValueError(f"Invalid project_id: {project_id}")
 
         p_dir = (self.base_dir / str(owner_user_id) / str(project_id)).resolve()
         if not p_dir.is_relative_to(self.base_dir):
             raise PathTraversalError("Project directory resolution escaped storage base.")
         return p_dir
+
+    @staticmethod
+    def _validate_relative_path_tokens(raw_path: str) -> tuple[str, list[str]]:
+        """Validate a relative path string against traversal, absolute paths, drive specs, and encodings."""
+        if not raw_path or not isinstance(raw_path, str):
+            raise PathTraversalError("Path cannot be empty.")
+
+        if "\0" in raw_path or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path):
+            raise PathTraversalError("Invalid control character or null byte detected in file path.")
+
+        # Reject encoded/double-encoded traversal, separator, drive, or null-byte smuggling.
+        decoded = raw_path
+        for _ in range(2):
+            next_decoded = unquote(decoded)
+            if next_decoded == decoded:
+                break
+            decoded = next_decoded
+            if "\0" in decoded or any(ord(ch) < 32 or ord(ch) == 127 for ch in decoded):
+                raise PathTraversalError("Invalid control character or null byte detected in encoded file path.")
+            dec_norm = decoded.strip().replace("\\", "/")
+            if dec_norm.startswith("/") or ":" in dec_norm:
+                raise PathTraversalError("Absolute paths and drive letters are not permitted.")
+            dec_parts = [p for p in dec_norm.split("/") if p]
+            if ".." in dec_parts or "." in dec_parts:
+                raise PathTraversalError(f"Encoded path traversal sequence detected in '{raw_path}'.")
+
+        clean_path = raw_path.strip().replace("\\", "/")
+        if not clean_path:
+            raise PathTraversalError("Path cannot resolve to empty root.")
+        if clean_path.startswith("/"):
+            raise PathTraversalError(f"Absolute paths and leading slashes are not permitted: '{raw_path}'.")
+        if ":" in clean_path:
+            raise PathTraversalError(f"Drive letters and colons are not permitted in '{raw_path}'.")
+
+        parts = [p for p in clean_path.split("/") if p]
+        if not parts or ".." in parts or "." in parts:
+            raise PathTraversalError(f"Path traversal sequence detected in '{raw_path}'.")
+
+        return clean_path, parts
 
     def resolve_safe_path(
         self, owner_user_id: int, project_id: int, relative_path: str, must_exist: bool = False
@@ -100,30 +140,15 @@ class WebsiteStorageService:
         Resolve a relative path within the project directory.
 
         Enforces:
-        - Rejection of null bytes
-        - Rejection of leading slashes and drive letters
-        - Rejection of traversal components ('..')
+        - Rejection of null bytes and control characters
+        - Rejection of leading slashes, UNC paths, and drive letters
+        - Rejection of traversal components ('..') including URL-encoded forms
+        - Symlink escape verification across all directory levels under project root
         - Canonicalization boundary check via is_relative_to
-        - Symlink escape verification across all directory levels
         - Extension allowlist verification
         """
         project_root = self.get_project_dir(owner_user_id, project_id)
-
-        if not relative_path:
-            raise PathTraversalError("Path cannot be empty.")
-
-        if "\0" in relative_path:
-            raise PathTraversalError("Null byte detected in file path.")
-
-        # Normalize slashes and strip leading slashes/drive specs
-        clean_path = relative_path.replace("\\", "/").strip().lstrip("/")
-        if not clean_path:
-            raise PathTraversalError("Path cannot resolve to empty root.")
-
-        # Verify no directory component is '..'
-        parts = [p for p in clean_path.split("/") if p]
-        if ".." in parts or "." in parts:
-            raise PathTraversalError(f"Path traversal sequence detected in '{relative_path}'.")
+        clean_path, parts = self._validate_relative_path_tokens(relative_path)
 
         # Extension check
         suffix = Path(clean_path).suffix.lower()
@@ -133,25 +158,21 @@ class WebsiteStorageService:
                 f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
             )
 
-        # Build absolute candidate path
-        target_path = (project_root / clean_path).resolve()
+        # Symlink verification BEFORE .resolve() so symlinks cannot be silently dereferenced
+        current = project_root
+        for part in parts:
+            current = current / part
+            if current.is_symlink():
+                raise SymlinkEscapeError(
+                    f"Symlink at '{current.name}' is not permitted inside project storage."
+                )
 
-        # Strict boundary check against canonical project root
+        # Build absolute candidate path and verify canonical boundary
+        target_path = (project_root / clean_path).resolve()
         if not target_path.is_relative_to(project_root):
             raise PathTraversalError(
                 f"Resolved path escaped project root: '{relative_path}'."
             )
-
-        # Symlink escape verification: check every parent directory level
-        current = target_path
-        while current != project_root:
-            if current.is_symlink():
-                resolved_symlink = current.resolve()
-                if not resolved_symlink.is_relative_to(project_root):
-                    raise SymlinkEscapeError(
-                        f"Symlink at '{current.name}' points outside project root."
-                    )
-            current = current.parent
 
         if must_exist and not target_path.exists():
             raise StorageFileNotFoundError(f"File not found: '{clean_path}'.")
