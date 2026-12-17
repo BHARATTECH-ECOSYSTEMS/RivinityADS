@@ -1,0 +1,348 @@
+/* The carriers design system (CARRIERS-PLAN-1111, A3: "One yard"). One set of values for every page: new and
+   rebuilt parts use these; the older page sheets move onto them as each page is redone. The only thing
+   that shows at once is the keyboard focus ring. */
+
+.v3 {
+  /* grounds: white, one pale mist for a change of section, ink for at most one band a page */
+  --ground: #ffffff;
+  --ground-mist: #f4f5f7;
+  --ground-ink: #05070d;
+
+  /* surfaces (DESIGN-RULES 11-19): what replaces outlines and gradients. A box is a flat surface one step off its
+     ground, never a border. On paper: surface-1 for cards, panels and inputs, surface-2 for chips, secondary
+     buttons and a pressed or picked state. On ink: the two ink steps. */
+  --surface-1: #f4f5f7;
+  --surface-2: #e9ebef;
+  --surface-ink-1: #11141c;
+  --surface-ink-2: #1c202b;
+  /* skills round (11-20): the hover step one past surface-2 (a secondary button, a chip under the pointer), on paper
+     and on ink, so no page writes its own */
+  --surface-3: #dde0e6;
+  --surface-ink-3: #2a2f3d;
+
+  /* the nav's flat bar is always on (11-19): every pinned or sticky stage starts under it and is that much shorter.
+     Measured: 80 px from 700 px wide, 76 px on phones. */
+  --nav-h: 80px;
+  /* the site's dark ground for a designed band on sub pages: a deep blue from the scenes, not black. Black
+     (--ground-ink) stays for the footer and Home's one ink section. */
+  --ground-night: #0a1d45;
+  --surface-night-1: #12295a;
+  --surface-night-2: #1b3672;
+
+  /* colour: ink, three greys, one blue for actions only */
+  --c-ink: #05070d;
+  --c-text: #3a404b;
+  /* skills round (11-20, Apple accessibility.md "Color and contrast"): the quiet grey was #6b717c, 4.9:1 on paper but
+     4.5:1 on --surface-1 / --ground-mist and 4.1:1 on --surface-2, where the chips and recaps set it at 14 px. One step
+     darker: 6.1:1 on paper, 5.6:1 on surface-1, 5.1:1 on surface-2, 4.6:1 on surface-3. Its ink-ground counterpart,
+     white at 62%: 7.0:1 on --ground-night, 5.5:1 on --surface-night-2, 6.5:1 on ink at 56% (the lowest in use). */
+  --c-quiet: #5c626d;
+  --c-quiet-ink: rgba(255, 255, 255, 0.62);
+  --c-hair: #dfe2e7;
+  --c-action: #1636ff;
+  --c-action-press: #0f29cc;
+  --c-on-action: #ffffff;
+  --c-focus: #05070d;
+
+  /* the ten function colours are data (tags, chips, bays), never decoration: the same ten the bays are painted in */
+  --fn-commercial: #f07a2a;
+  --fn-procurement: #2c63e6;
+  --fn-finance: #7a55e2;
+  --fn-operations: #14a866;
+  --fn-quality: #f2b418;
+  --fn-engineering: #119fb8;
+  --fn-service: #e8487c;
+  --fn-leadership: #b23fc4;
+  --fn-plant: #66b22e;
+  --fn-export: #2b9de6;
+
+  /* type: eight sizes; body never under 16 */
+  --t-14: 14px;
+  --t-16: 16px;
+  --t-18: 18px;
+  --t-22: clamp(20px, 1.5vw, 22px);
+  --t-30: clamp(24px, 2.05vw, 30px);
+  --t-44: clamp(30px, 3vw, 44px);
+  --t-64: clamp(38px, 4.35vw, 64px);
+  --t-88: clamp(44px, 6vw, 88px);
+  --lead-tight: 1.04;
+  --lead-head: 1.12;
+  --lead-text: 1.5;
+  --measure: 62ch;
+
+  /* space: steps of 4 */
+  --s-4: 4px;
+  --s-8: 8px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-48: 48px;
+  --s-72: 72px;
+  --s-112: 112px;
+
+  /* corners: three */
+  --r-chip: 6px;
+  --r-picture: 14px;
+  --r-pill: 999px;
+
+  /* motion: three speeds, one curve */
+  --m-press: 120ms;
+  --m-hover: 200ms;
+  --m-move: 420ms;
+  --m-curve: cubic-bezier(0.22, 1, 0.36, 1);
+  /* skills round (11-20): the easing set of the animation standards. Entering or leaving: --ease-out. Moving or
+     morphing on screen: --ease-in-out. Hover and colour: plain ease. Never ease-in. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* keyboard focus, the same ring on everything that can be clicked: a 2 px ink ring 3 px out, inside a 7 px white
+   halo, so it reads on paper and the surfaces (the ink band), on ink, night blue and the blue buttons (the white bands)
+   and over a picture (both). Skills round (11-20): the halo was lost on every button of the family, whose
+   `box-shadow: none` outranked this rule, so on ink an ink ring sat on an ink button; and a few page rules removed
+   the outline outright. The ring now wins over any page rule (`!important`, focus only, keyboard only). Elements a
+   script focuses for a screen reader (tabindex -1: a step's heading, an error summary, the menu sheet) are not
+   controls and keep no ring. */
+:where(.v3) :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--c-focus) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px #ffffff !important;
+}
+/* and the browser scrolls a focused element far enough in for the whole ring: clear of the nav above, of the screen's
+   foot below, and of the cookie bar while it is up */
+:where(.v3) :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: 96px 24px;
+}
+html:has(.v3-consent) :where(.v3) :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-bottom: 128px;
+}
+@media (max-width: 560px) {
+  html:has(.v3-consent) :where(.v3) :is(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-bottom: 220px;
+  }
+}
+
+/* "Skip to content", the first Tab stop on every page: out of sight until it has focus, then a pill over the nav */
+.v3-skip {
+  position: fixed;
+  z-index: 70;
+  top: 14px;
+  left: var(--gutter);
+  padding: 12px 20px;
+  border-radius: var(--r-pill);
+  background: var(--c-action);
+  color: var(--c-on-action);
+  font: 600 16px / 20px var(--text);
+  text-decoration: none;
+}
+/* on phones the nav's pill reaches left over the wordmark: the skip pill sits just under the nav instead, clear of it */
+@media (max-width: 480px) {
+  .v3-skip {
+    top: 80px;
+  }
+}
+.v3-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3 {
+    --m-press: 0ms;
+    --m-hover: 0ms;
+    --m-move: 0ms;
+  }
+}
+
+/* every small link and button answers a finger or a pointer over at least 44 x 44 px. The hit area grows round the
+   element (an invisible ::after centred on it), so nothing on the page moves. The shared chrome (nav, menu sheet,
+   cookie bar, footer) at every width; the pages' own small links on touch and narrow screens. Not the tag wall's 88
+   tags on Home, whose every application is also a full-size row in the catalogue, nor a link inside a sentence (the cookie
+   bar's privacy notice), whose area would take taps meant for the line above. */
+:where(.v3) :is(.v3-wordmark, .v3-pill, .v3-navpill-menu, .v3-navpill-here, .v3-navpill-routes a, .v3-menu a, .v3-consent button, .v3-ft-mark,
+    .v3-ft-h, .v3-ft-quiet, .v3-ft-cols a, .v3-ft-fn) {
+  position: relative;
+}
+:where(.v3) :is(.v3-wordmark, .v3-pill, .v3-navpill-menu, .v3-navpill-here, .v3-navpill-routes a, .v3-menu a, .v3-consent button, .v3-ft-mark,
+    .v3-ft-h, .v3-ft-quiet, .v3-ft-cols a, .v3-ft-fn)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+/* skills round (11-20): on a desktop pointer the pages' small links still answer over at least 28 px high (Apple's desktop
+   default, over WCAG 2.5.8's 24), growing the same way; 28 keeps the areas of stacked links from overlapping */
+@media (pointer: fine) and (min-width: 901px) {
+  :where(.v3) :is(.v3-cx-back, .v3-jc-link, .v3-jc-crumbs a, .v3-jc-facts a, .v3-jc-table a, .v3-ct-facts a, .v3-ct a[href^="mailto:"]) {
+    position: relative;
+  }
+  :where(.v3) :is(.v3-cx-back, .v3-jc-link, .v3-jc-crumbs a, .v3-jc-facts a, .v3-jc-table a, .v3-ct-facts a, .v3-ct a[href^="mailto:"])::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 28px);
+    height: max(100%, 28px);
+    transform: translate(-50%, -50%);
+  }
+}
+@media (pointer: coarse), (max-width: 900px) {
+  :where(.v3) :is(.ui-link, .v3-cx-back, .v3-sl-open, .v3-jc-link, .v3-jc-crumbs a, .v3-ind-quiet, .cat-chip, .cat-base, .v3-find-search button,
+      .v3-sl-crumb, main a:not([class])) {
+    position: relative;
+  }
+  :where(.v3) :is(.ui-link, .v3-cx-back, .v3-sl-open, .v3-jc-link, .v3-jc-crumbs a, .v3-ind-quiet, .cat-chip, .cat-base, .v3-find-search button,
+      .v3-sl-crumb, main a:not([class]))::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* ---- the one button family (audit 11-15, S1/E7; DESIGN-RULES 11-19). Every page's own call-to-action class is listed
+   here once, so no page sheet changes: three heights (40 the nav, 44 the default, 52 a page's call), text 16/600, one
+   hover for the primaries (the blue deepens, the arrow moves 3 px), one press (scale .97 over --m-press). The primary is
+   the solid blue; the secondary is a flat fill one step off its ground with no edge: --surface-2 with ink text on paper,
+   --surface-ink-2 with white text on ink or over a picture (the -ink classes and the buttons that only ever sit on ink).
+   `:root body` lifts these over the pages' single-class rules, which load after this sheet; layout (width, order,
+   display, margins) stays with the pages. The press uses the `scale` property, so a scroll story's inline transform on
+   a button is never fought. ---- */
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+    .v3-ct .btn, .ui-btn[data-kind], .v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link,
+    .v3-bays-link, .v3-haul-link, .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn) {
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px 0 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 600 16px / 1 var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a page's call: 52 */
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+    .v3-ct .btn, .v3-pg-quiet, .v3-rh-alt, .v3-jc-second, .v3-sl-outline) {
+  height: 52px;
+  padding: 0 22px 0 26px;
+}
+/* the fills: primaries blue, secondaries a flat surface (no border, no hairline) */
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+    .v3-ct .btn-primary, .ui-btn[data-kind="primary"]) {
+  background: var(--c-action);
+  color: var(--c-on-action);
+  box-shadow: none;
+}
+:root body :is(.v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link, .v3-bays-link, .v3-haul-link,
+    .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn-ghost, .v3-ct .btn-ghost, .ui-btn[data-kind="secondary"]) {
+  background: var(--surface-2);
+  color: var(--c-ink);
+  box-shadow: none;
+}
+/* on ink, or over a picture: the ink step with white text */
+:root body :is(.v3-pg-quiet-ink, .v3-ind-quiet-ink, .v3-ab-quiet-ink, .v3-how-quiet-ink, .v3-haul-link, .v3-work-open, .v3-sl-outline,
+    .v3-how-case-card .v3-how-quiet, [data-tone="ink"] .ui-btn[data-kind="secondary"]) {
+  background: var(--surface-ink-2);
+  color: #fff;
+}
+/* the motion: hover and press only; the dark band's and the haul's buttons keep their own reveal transitions */
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-ct .btn,
+    .ui-btn[data-kind], .v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link, .v3-bays-link,
+    .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn) {
+  /* named properties only; hover and colour on plain ease, the press on --ease-out (skills round, Emil STANDARDS
+     "Easing"); the focus ring is not transitioned, it shows at once */
+  transition:
+    background-color var(--m-hover) ease,
+    color var(--m-hover) ease,
+    scale var(--m-press) var(--ease-out);
+}
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+    .v3-ct .btn, .ui-btn[data-kind], .v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link,
+    .v3-bays-link, .v3-haul-link, .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn):active {
+  transform: none;
+  scale: 0.97;
+}
+:root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+    .ui-btn[data-kind], .v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link, .v3-bays-link,
+    .v3-haul-link, .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn) svg {
+  flex: none;
+  transition: transform var(--m-hover) var(--ease-out);
+}
+/* hover only for a real pointer: a touch screen fires a hover on tap and leaves it stuck (STANDARDS "Accessibility") */
+@media (hover: hover) and (pointer: fine) {
+  :root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+      .v3-ct .btn-primary, .ui-btn[data-kind="primary"]):hover:not(:disabled) {
+    background: var(--c-action-press);
+    color: var(--c-on-action);
+  }
+  :root body :is(.v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link, .v3-bays-link, .v3-haul-link,
+      .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn-ghost, .v3-ct .btn-ghost,
+      .ui-btn[data-kind="secondary"]):hover:not(:disabled) {
+    background: var(--surface-3);
+    color: var(--c-ink);
+  }
+  :root body :is(.v3-pg-quiet-ink, .v3-ind-quiet-ink, .v3-ab-quiet-ink, .v3-how-quiet-ink, .v3-haul-link, .v3-work-open, .v3-sl-outline,
+      .v3-how-case-card .v3-how-quiet, [data-tone="ink"] .ui-btn[data-kind="secondary"]):hover:not(:disabled) {
+    background: var(--surface-ink-3);
+    color: #fff;
+  }
+  :root body :is(.v3-pg-cta, .v3-how-cta, .v3-ab-cta, .v3-ind-cta, .v3-work-cta, .v3-find-cta, .v3-close-cta, .v3-dark-cta, .v3-rh-go,
+      .ui-btn[data-kind], .v3-pg-quiet, .v3-rh-alt, .v3-ind-quiet, .v3-ab-quiet, .v3-how-quiet, .v3-yard-link, .v3-bays-link,
+      .v3-haul-link, .v3-work-open, .v3-jc-second, .v3-sl-outline, .v3-cx .btn):hover svg {
+    transform: translateX(3px);
+  }
+}
+/* the tight places keep the family's 44 and 40 (`:root:root` because the family's lists above carry a two-class
+   member, `.v3-cx .btn`, which lifts the whole :is() to two classes: a one-class override lost to it, review2 RA1) */
+@media (max-width: 1279px) and (min-aspect-ratio: 10/11) {
+  :root:root body :is(.v3-work-cta, .v3-find-cta) {
+    height: 44px;
+    padding: 0 18px 0 22px;
+    font-size: 15px;
+  }
+  :root:root body .v3-bays-link {
+    height: 40px;
+    padding: 0 16px 0 18px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 760px) and (min-aspect-ratio: 10/11) {
+  :root:root body :is(.v3-find-cta, .v3-close-cta) {
+    height: 44px;
+    padding: 0 18px 0 22px;
+  }
+  :root:root body .v3-work-open {
+    height: 40px;
+    padding: 0 16px;
+  }
+}
+/* on phones the bays' pill sits in the navy "Ten business functions" head: the ink step with white text there */
+@media (max-aspect-ratio: 10/11) {
+  :root:root body .v3-bays-link {
+    background: var(--surface-ink-2);
+    color: #fff;
+  }
+  :root:root body .v3-ind-wall-copy .v3-ind-quiet {
+    height: 40px;
+    padding: 0 14px 0 16px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 699px) {
+  .v3 {
+    --nav-h: 76px;
+  }
+}

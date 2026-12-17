@@ -1,0 +1,109 @@
+/* Keep the choreography local to the home page. */
+.rl-story .rl-spark {
+  width: max(48px, 1.38em);
+  margin: -0.24em -0.1em -0.12em;
+  vertical-align: -0.28em;
+  letter-spacing: normal;
+  font: inherit;
+}
+.rl-story .rl-hero__line:first-child { white-space: nowrap; }
+.rl-story .rl-after__words .rl-spark { width: 1.8em; vertical-align: -0.5em; }
+.rl-story .rl-fan__card::after, .rl-story .rl-folder__front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 1px #ffffffb0, inset 0 0 0 1px #ffffff40;
+  background: linear-gradient(120deg, transparent 35%, #ffffff45 47%, transparent 60%) 100% 0 / 320% 100%;
+}
+.rl-story .rl-folder__front {
+  padding: clamp(16px, 2vw, 30px);
+  transform-origin: bottom;
+  background: linear-gradient(180deg, #fafaf8d9, #fafaf8ef);
+  backdrop-filter: blur(18px);
+}
+.rl-story .rl-folder__shots { transform-origin: 50% 100%; }
+.rl-story .rl-folder__shot--1 { top: 6%; }
+.rl-story .rl-folder__shot--2 { top: 17%; }
+.rl-story .rl-stage { overflow: hidden; }
+.rl-story .rl-stage__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--ink);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rl-story .rl-stage__progress { transition: transform .55s var(--out); }
+  .rl-story .rl-stage__screen img.is-on { animation: rl-preview-in .63s var(--out); }
+  .rl-story .rl-voices__screen img.is-on { animation: rl-sheet-in .7s var(--out); }
+  .rl-story .rl-folder__front { transition: transform .65s var(--spring); }
+  .rl-story .rl-folder:is(:hover,:focus-visible) .rl-folder__front {
+    transform: perspective(850px) rotateX(-9deg) translateY(4%);
+  }
+  .rl-story .rl-folder:is(:hover,:focus-visible) .rl-folder__shot--0 { transform: translate(-6%, -13%) rotate(-14deg); }
+  .rl-story .rl-folder:is(:hover,:focus-visible) .rl-folder__shot--1 { transform: translateY(-10%) rotate(-1deg); }
+  .rl-story .rl-folder:is(:hover,:focus-visible) .rl-folder__shot--2 { transform: translate(4%, -13%) rotate(15deg); }
+  .rl-story .rl-fan__card:hover::after, .rl-story .rl-folder:is(:hover,:focus-visible) .rl-folder__front::after { transition: background-position .85s var(--out); background-position: 0 0; }
+}
+@keyframes rl-preview-in {
+  from { clip-path: inset(0 0 95% 0 round 14px); transform: translateY(-4%) scale(1.05); }
+  to { clip-path: inset(0 round 14px); transform: none; }
+}
+@keyframes rl-sheet-in {
+  from { transform: translate(9%, 20%) rotate(7deg); }
+  to { transform: none; }
+}
+@media (max-width: 760px) {
+
+
+  .rl-story .rl-work__head .rl-h2, .rl-story .rl-faq__side .rl-h2 { font-size: min(8.75vw, 50px); }
+}
+
+@property --rl-lift {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.rl-story .rl-fan {
+  --gather: 0;
+  margin-bottom: clamp(38px, 4vw, 60px);
+  pointer-events: none;
+}
+.rl-story .rl-fan__slot {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: clamp(130px, 13.2vw, 196px);
+  margin-left: calc(clamp(130px, 13.2vw, 196px) / -2);
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.rl-story .rl-fan__card {
+  width: 100%;
+  pointer-events: auto;
+  margin-left: 0;
+  left: 0;
+  translate: calc(var(--offset) * var(--gather) * clamp(-165px, -7vw, -18px)) calc(var(--rl-lift) * -0.19) var(--rl-lift);
+  rotate: calc(var(--offset) * var(--gather) * -3deg);
+  border-radius: clamp(10px, 1.2vw, 20px);
+  box-shadow: 0 20px 34px -18px #17171470, 0 2px 5px #17171426;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rl-story .rl-fan__card { transition: scale .5s var(--spring), box-shadow .5s, --rl-lift .42s var(--out); }
+  .rl-story .rl-fan__card:hover {
+    --rl-lift: 85px;
+    scale: 1.04;
+    z-index: 10;
+    box-shadow: 0 28px 38px -15px #17171470;
+  }
+  .rl-story .rl-fan__slot:has(+ :hover) .rl-fan__card, .rl-story .rl-fan__slot:hover + * .rl-fan__card { scale: 1.025; }
+}
+@media (max-width: 760px) {
+  .rl-story .rl-fan { margin-bottom: 30px; }
+  .rl-story .rl-fan__slot { width: 118px; margin-left: -59px; }
+}
+

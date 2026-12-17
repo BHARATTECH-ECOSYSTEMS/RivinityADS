@@ -1,0 +1,220 @@
+/* ==========================================================================================================
+   Frames (Aarav 11-23): every section of every page is one window-tall frame (components/rb/Scene.tsx, driven by
+   components/rb/Handoff.tsx). One transition between sections site-wide: the next frame rises over the held one
+   on a rounded sheet while the held one settles back. Each section's own unfolding lives in its page sheet and
+   reads --e (arrival), --p (progress through its steps), --x (being covered), data-step and data-in.
+   ========================================================================================================== */
+.v3 {
+  --fx-top: 92px; /* clears the floating nav (14px + 60px) */
+  --fx-bot: 28px;
+  --fx-r: clamp(24px, 3vw, 40px);
+  --fx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-wrap: min(1320px, 100% - 2 * clamp(20px, 3.6vw, 64px));
+}
+@media (max-width: 899.98px) {
+  .v3 { --fx-top: 84px; --fx-bot: 20px; }
+}
+
+html .v3 .rb-main { display: block; padding: 0; gap: 0; }
+html .v3 .rb-main > section.fx {
+  --steps: var(--n);
+  --hold: 22svh;
+  position: relative;
+  /* one window to be in, a short hold, then 80svh per further step; frames follow each other, never overlap */
+  height: calc(100svh + var(--hold) + (var(--steps) - 1) * 80svh);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  overflow: visible;
+  min-height: 0;
+}
+@media (max-width: 899.98px) {
+  html .v3 .rb-main > section.fx { --steps: var(--np); --hold: 14svh; }
+}
+html .v3 .rb-main > section.fx:first-child { --hold: 0svh; }
+html .v3 .rb-main > section.fx:last-child { --hold: 0svh; }
+
+/* One handover everywhere (Aarav 11-23: "sections overlap each other when scrolling, looks generic"). Frames no
+   longer slide over one another. The arriving frame comes up as an inset card on the ground and opens out to the
+   full window as it lands (--e); it pins while its own unfold plays (--p, data-step); then it scrolls away whole
+   while its content settles out (--x). Nothing is ever behind a frame but the ground. */
+.fx-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  background: var(--fx-bg, var(--rb-ground, #f8f6f1));
+  --open: clamp(0, calc(var(--e, 1) * 1.15), 1);
+  clip-path: inset(0 calc((1 - var(--open)) * clamp(14px, 4vw, 56px)) round calc((1 - var(--open)) * var(--fx-r)));
+}
+.fx-body {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: var(--fx-top) 0 var(--fx-bot);
+  box-sizing: border-box;
+}
+.fx-wrap { width: var(--fx-wrap); margin-inline: auto; }
+
+/* the steps rail: quiet names, the one in hand in ink with its fill running */
+.fx-rail { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; }
+.fx-rail button {
+  position: relative;
+  padding: 6px 0 10px;
+  border: 0;
+  background: none;
+  font: 500 15px/1.3 var(--font-text);
+  color: var(--rb-quiet, #6c6c6c);
+  cursor: pointer;
+  transition: color 300ms ease;
+}
+.fx-rail button:hover { color: var(--rb-ink, #1d1d1d); }
+.fx-rail button > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--rb-ink, #1d1d1d);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 600ms var(--fx-ease);
+}
+.fx[data-step="0"] .fx-rail [data-i="0"] button,
+.fx[data-step="1"] .fx-rail [data-i="1"] button,
+.fx[data-step="2"] .fx-rail [data-i="2"] button,
+.fx[data-step="3"] .fx-rail [data-i="3"] button,
+.fx[data-step="4"] .fx-rail [data-i="4"] button,
+.fx[data-step="5"] .fx-rail [data-i="5"] button { color: var(--rb-ink, #1d1d1d); }
+.fx[data-step="0"] .fx-rail [data-i="0"] i,
+.fx[data-step="1"] .fx-rail [data-i="1"] i,
+.fx[data-step="2"] .fx-rail [data-i="2"] i,
+.fx[data-step="3"] .fx-rail [data-i="3"] i,
+.fx[data-step="4"] .fx-rail [data-i="4"] i,
+.fx[data-step="5"] .fx-rail [data-i="5"] i { transform: scaleX(1); }
+
+/* step panes: every pane shares one cell; the one in hand is in, earlier ones have left upward, later wait below */
+.fx-panes { display: grid; }
+.fx-panes > * { grid-area: 1 / 1; transition: opacity 520ms var(--fx-ease), translate 700ms var(--fx-ease), scale 700ms var(--fx-ease); }
+
+.fx-panes > * { opacity: 0; translate: var(--fx-in-x, 0px) var(--fx-in-y, 26px); scale: var(--fx-in-s, 1); pointer-events: none; }
+.fx:not([data-step]) .fx-panes > [data-i="0"],
+.fx[data-step="0"] .fx-panes > [data-i="0"],
+.fx[data-step="1"] .fx-panes > [data-i="1"],
+.fx[data-step="2"] .fx-panes > [data-i="2"],
+.fx[data-step="3"] .fx-panes > [data-i="3"],
+.fx[data-step="4"] .fx-panes > [data-i="4"],
+.fx[data-step="5"] .fx-panes > [data-i="5"] { opacity: 1; translate: 0 0; scale: 1; pointer-events: auto; }
+.fx[data-step="1"] .fx-panes > [data-i="0"],
+.fx[data-step="2"] .fx-panes > [data-i="0"],
+.fx[data-step="2"] .fx-panes > [data-i="1"],
+.fx[data-step="3"] .fx-panes > [data-i="0"],
+.fx[data-step="3"] .fx-panes > [data-i="1"],
+.fx[data-step="3"] .fx-panes > [data-i="2"],
+.fx[data-step="4"] .fx-panes > [data-i="0"],
+.fx[data-step="4"] .fx-panes > [data-i="1"],
+.fx[data-step="4"] .fx-panes > [data-i="2"],
+.fx[data-step="4"] .fx-panes > [data-i="3"],
+.fx[data-step="5"] .fx-panes > [data-i="0"],
+.fx[data-step="5"] .fx-panes > [data-i="1"],
+.fx[data-step="5"] .fx-panes > [data-i="2"],
+.fx[data-step="5"] .fx-panes > [data-i="3"],
+.fx[data-step="5"] .fx-panes > [data-i="4"] { opacity: 0; translate: var(--fx-out-x, 0px) var(--fx-out-y, -26px); scale: var(--fx-out-s, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-pin { clip-path: none; }
+}
+
+/* type inside frames is sized to the window's height as well as its width, so a frame's words always fit it */
+html .v3 .fx .rb-h2 { font-size: clamp(30px, min(4.3vw, 7.2svh), 62px); }
+html .v3 .fx .rb-lede { font-size: clamp(15px, min(1.35vw, 2.5svh), 18.5px); }
+html .v3 .fx .rb-h3 { font-size: clamp(18px, min(1.7vw, 3.2svh), 24px); }
+
+/* a felt piece sized by height at its own aspect */
+.hm-fig { display: block; height: var(--fh, 120px); aspect-ratio: var(--ar, 1); width: auto; flex: none; }
+.hm-fig .rb-mini { width: 100%; }
+/* the shared paragraph/list reset (.v3 .rb-main p { margin: 0 }) must not eat the frame's centring */
+html .v3 .rb-main .fx-wrap { margin-inline: auto; }
+
+/* --g: the arrival's second half, for unfolds that start once the frame is mostly in */
+.fx { --g: clamp(0, calc((var(--e, 1) - 0.3) / 0.7), 1); }
+/* the felt hedge strip a figure stands on */
+.hm-hedge { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(40px, 7svh, 64px); object-fit: cover; object-position: 50% 24%; pointer-events: none; }
+
+/* ---------- one palette, every page (Aarav 11-23: "ONE single theme across the whole site") ----------
+   Frames sit on exactly three surfaces, the same on every route: white paper, the warm ground and one stone. No
+   frame takes its page's colour any more (the violet, marigold, green and orange pages read as four sites). Colour
+   lives in the six registry hues below, used only for the felt cast, a function's letter, status lamps and data. */
+.v3 {
+  --rb-stone: #f0efea;
+  --rb-stone-deep: #e9e7e1;
+  --rb-cobalt: #4259d8;
+  --rb-violet: #7a5cff;
+  --rb-emerald: #13a673;
+  --rb-saffron: #e0a52a;
+  --rb-tangerine: #f0702e;
+  --rb-pink: #e8487c;
+  --rb-ok: var(--rb-emerald);
+  --rb-warn: var(--rb-tangerine);
+  --rb-warn-ink: #c4471c;
+}
+.fx[data-bg="white"] { --fx-bg: #ffffff; }
+.fx[data-bg="ground"] { --fx-bg: var(--rb-ground, #f8f6f1); }
+.fx[data-bg="tint"] { --fx-bg: var(--rb-stone); }
+.fx[data-bg="deep"] { --fx-bg: var(--rb-stone-deep); }
+
+/* ---------- the decor layer: felt pieces that belong to the section, set in the frame's margins and along its
+   floor, drifting a little as the frame arrives and leaves; never behind words ---------- */
+.fx-deco { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.fx-deco > .fx-dp {
+  position: absolute;
+  left: calc(var(--px) * 1%);
+  bottom: calc(var(--b) * 1%);
+  height: calc(var(--h) * 1svh);
+  aspect-ratio: var(--ar, 1);
+  translate: -50% calc((1 - var(--e, 1)) * var(--dy) * 1px + var(--x, 0) * var(--dy) * -0.8px);
+  rotate: calc(var(--r) * 1deg);
+  transition: translate 300ms linear;
+}
+.fx-deco > .fx-dp .rb-mini { width: 100%; }
+.fx[data-in] .fx-deco > .fx-dp .rb-mini-body { animation: fx-bob 5.6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.3s); }
+@keyframes fx-bob { 50% { translate: 0 -5px; } }
+.fx-ground { position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; width: 100%; height: clamp(34px, 6svh, 58px); object-fit: cover; object-position: 50% 24%; pointer-events: none; }
+html .v3 .rb-main img.fx-ground { max-width: none; }
+@media (max-width: 899.98px) {
+  .fx-deco > .fx-dp[data-desk] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-deco > .fx-dp .rb-mini-body { animation: none; }
+}
+
+/* question lists hold inside their frame: an open answer never pushes the list past the window; the list scrolls
+   in place instead (11-23 audit: about, systems and how FAQs ran 56-95px past the bottom) */
+html .v3 .fx :is(.au-chat, .sy-q-cards, .hw-fq-drawer, .ip-letters) {
+  max-height: calc(100svh - var(--fx-top) - var(--fx-bot) - var(--faq-head, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: -4px;
+}
+@media (max-width: 899.98px) {
+  html .v3 .fx :is(.au-chat, .sy-q-cards, .hw-fq-drawer, .ip-letters) { --faq-head: 34svh; }
+}
+
+/* Rendered stills (11-23, components/rb/Shot.tsx): factory renders cover-cropped into their box, rounded like cards */
+/* footer close: the plant floor runs under the closing line (11-23, in place of the felt beam) */
+html .v3 .rb-foot-cast { display: block; width: 100%; margin: clamp(16px, 3svh, 36px) 0 0; }
+/* 404: the records archive, not felt props */
+html .v3 .rb-nf-art img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 22px; }

@@ -1,0 +1,234 @@
+/* Contact: a sphere of console tiles around the visitor, with the ticket button in the middle.
+   --r (sphere radius) and --persp (camera) are set from the stage size in ContactPage.tsx. */
+.ct-stage {
+  --r: 800px;
+  --persp: 700px;
+  position: relative;
+  height: max(100svh, 600px);
+  overflow: hidden;
+  perspective: var(--persp);
+  background: var(--bg);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ct-stage.is-dragging {
+  cursor: grabbing;
+}
+/* soft fade at the edges so tiles dissolve into the page instead of being cut by it */
+.ct-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 82% 78% at 50% 50%, transparent 58%, var(--bg) 100%);
+}
+
+.ct-sphere {
+  /* the camera sits at the sphere's centre */
+  --cam: var(--persp);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(var(--cam)) rotateX(-6deg);
+  will-change: transform;
+}
+.ct-tile {
+  --w: calc(var(--r) * 0.27);
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: 16 / 10;
+  margin: calc(var(--w) * -0.3125) 0 0 calc(var(--w) * -0.5);
+  border-radius: calc(var(--w) * 0.05);
+  overflow: hidden;
+  background: var(--snow);
+  box-shadow:
+    0 0 0 1px rgba(14, 15, 13, 0.12),
+    0 22px 40px -18px rgba(14, 15, 13, 0.42);
+  backface-visibility: hidden;
+  cursor: pointer;
+}
+.ct-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  pointer-events: none;
+}
+
+.ct-center {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 24px;
+  text-align: center;
+  pointer-events: none;
+}
+/* a soft pool of page colour keeps the text readable when a tile turns behind it */
+.ct-center::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: min(720px, 120vw);
+  height: 420px;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--bg) 55%, transparent);
+  opacity: 0.92;
+}
+.ct-center :is(a, .ct-cta) {
+  pointer-events: auto;
+}
+.ct-title {
+  font-family: var(--font-display);
+  font-size: clamp(44px, 7vw, 96px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+}
+.ct-note {
+  max-width: 34ch;
+  font-size: clamp(15px, 1.3vw, 17px);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.ct-cta {
+  margin-top: 10px;
+}
+.ct-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 7px 28px 7px 7px;
+  border-radius: 999px;
+  background: var(--snow);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 34px -14px rgba(14, 15, 13, 0.35);
+  transition:
+    transform 0.35s var(--spring),
+    box-shadow 0.35s ease;
+}
+.ct-pill__mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--lime);
+  transition: background-color 0.25s ease;
+}
+.ct-pill:hover,
+.ct-pill:focus-visible {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 0 0 10px var(--lime-soft),
+    0 22px 40px -14px rgba(14, 15, 13, 0.4);
+}
+.ct-pill:active {
+  transform: scale(0.98);
+}
+.ct-alt {
+  color: var(--ink);
+}
+
+.ct-topics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 20px);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(56px, 8vw, 120px) clamp(16px, 4vw, 48px) clamp(24px, 4vw, 48px);
+}
+.ct-topic {
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ct-topic h2 {
+  margin-bottom: clamp(16px, 2vw, 28px);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.ct-topic ul {
+  display: grid;
+  gap: 8px;
+}
+.ct-topic a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+.ct-topic a span {
+  transition: transform 0.25s var(--spring);
+}
+.ct-topic a:hover,
+.ct-topic a:focus-visible {
+  background: var(--lime);
+}
+.ct-topic a:hover span,
+.ct-topic a:focus-visible span {
+  transform: translateX(4px);
+}
+
+@media (max-width: 760px) {
+  .ct-topics {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .ct-tile {
+    --w: calc(var(--r) * 0.32);
+  }
+  .ct-pill {
+    min-height: 54px;
+    font-size: 16px;
+  }
+  .ct-pill__mark {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-stage {
+    cursor: default;
+  }
+  .ct-tile {
+    cursor: default;
+  }
+  .ct-pill {
+    transition: none;
+  }
+}

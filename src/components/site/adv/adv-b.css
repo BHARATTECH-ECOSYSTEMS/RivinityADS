@@ -1,0 +1,1347 @@
+/* Campaign dial, format orbit and metric arc (sections owned by build agent B).
+   Static layouts are the default; `.is-live` (set by the component when the
+   viewport is wide and motion is welcome) turns on the pinned versions. */
+
+/* ================= 3. Campaign dial ================= */
+.adv-dial__grid {
+  display: grid;
+  gap: 48px;
+}
+.adv-dial__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.adv-dial__copy .rl-h2 {
+  margin-top: 16px;
+}
+.adv-dial__ref {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.adv-dial__body {
+  margin-top: 12px;
+  max-width: 44ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.adv-dial__reads {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 22px;
+  width: 100%;
+}
+.adv-dial__stage {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tone);
+}
+.adv-dial__title {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.2vw, 58px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.adv-dial__title span {
+  color: var(--tone);
+}
+.adv-dial__line {
+  margin-top: 10px;
+  max-width: 38ch;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.adv-dial__strip {
+  display: none;
+}
+
+/* the dial */
+.adv-dial__dial {
+  --d: min(420px, 80vw);
+  --r: calc(var(--d) / 2);
+  position: relative;
+  width: var(--d);
+  height: var(--d);
+  margin-inline: auto;
+}
+.adv-dial__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.adv-dial__base {
+  fill: none;
+  stroke: rgba(14, 15, 13, 0.12);
+  stroke-width: 0.8;
+}
+.adv-dial__ticks {
+  fill: none;
+  stroke: rgba(14, 15, 13, 0.3);
+  stroke-width: 0.5;
+  stroke-linecap: round;
+}
+.adv-dial__arc {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  transition: stroke 0.4s var(--out);
+}
+.adv-dial__hand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+.adv-dial__hand span {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 18px;
+  width: 2px;
+  height: calc(50% - 18px);
+  border-radius: 2px;
+  background: var(--ink);
+}
+.adv-dial__hand span::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 3px var(--bg, #efefec);
+  transition: background-color 0.4s var(--out);
+}
+.adv-dial__face {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  display: grid;
+  border-radius: 50%;
+  background: radial-gradient(120% 120% at 20% 10%, #fff 40%, #f3f3ef);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(14, 15, 13, 0.07), 0 18px 36px -22px rgba(14, 15, 13, 0.4);
+}
+.adv-dial__art {
+  grid-area: 1 / 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16% 13% 14%;
+  gap: 6px;
+}
+.adv-dial__art:last-child {
+  display: flex;
+}
+.adv-dial__art-k {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tone);
+}
+.adv-dial__art svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.adv-dial__art .acc {
+  stroke: var(--tone);
+  stroke-width: 1.9;
+}
+.adv-dial__art .dash {
+  stroke: var(--tone);
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+.adv-dial__art-cap {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-family: var(--font-fig);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.adv-dial__art-cap span:last-child {
+  color: var(--tone);
+  font-weight: 600;
+}
+.adv-dial__nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adv-dial__node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(calc(cos(var(--a)) * var(--r)), calc(sin(var(--a)) * var(--r))) translate(-50%, -50%);
+}
+.adv-dial__node span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  background: var(--adv-card);
+  box-shadow: 0 0 0 1px rgba(14, 15, 13, 0.09), 0 12px 26px -18px rgba(14, 15, 13, 0.35);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.35s var(--out), color 0.35s var(--out), scale 0.45s var(--out);
+}
+.adv-dial__node span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  transition: background-color 0.35s var(--out);
+}
+
+/* below the pin: draft table and aside */
+.adv-dial__review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(28px, 5vw, 80px);
+  align-items: center;
+  margin-top: clamp(56px, 7vw, 96px);
+}
+.adv-dial__sheet {
+  padding: 22px 22px 8px;
+  min-width: 0;
+}
+.adv-dial__sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.adv-dial__sheet-head p {
+  display: grid;
+  gap: 2px;
+}
+.adv-dial__sheet-k {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.adv-dial__sheet-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.adv-dial__tally {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+.adv-dial__tally li {
+  display: grid;
+  gap: 2px;
+  padding: 14px 0;
+}
+.adv-dial__tally li + li {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.adv-dial__tally b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--tone);
+}
+.adv-dial__tally span {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.adv-dial__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.adv-dial__table th {
+  padding: 14px 10px 10px 0;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.adv-dial__table td {
+  padding: 14px 10px 14px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+  color: var(--ink-2);
+}
+.adv-dial__table td:first-child b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.adv-dial__table td:first-child span {
+  font-size: 13px;
+}
+.adv-dial__table td:last-child {
+  text-align: right;
+  padding-right: 0;
+}
+.adv-dial__aside h3 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+.adv-dial__aside p {
+  margin-top: 14px;
+  max-width: 42ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.adv-dial__aside .adv-dial__note {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* static: every step readable, the dial shows the finished ring */
+.adv-dial:not(.is-live) .adv-dial__dial {
+  margin-top: 40px;
+  margin-bottom: 24px;
+}
+
+/* live: pinned, one step at a time */
+.adv-dial.is-live {
+  padding-top: 0;
+}
+.adv-dial.is-live .adv-dial__band {
+  height: 100vh;
+  min-height: 660px;
+  display: flex;
+  align-items: center;
+  padding-top: 76px;
+}
+.adv-dial.is-live .adv-dial__grid {
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.adv-dial.is-live .adv-dial__dial {
+  --d: min(440px, 100vh - 290px, 40vw);
+}
+.adv-dial.is-live .adv-dial__reads {
+  display: grid;
+  gap: 0;
+}
+.adv-dial.is-live .adv-dial__read {
+  grid-area: 1 / 1;
+  opacity: 0;
+  translate: 0 14px;
+  transition: opacity 0.3s var(--out), translate 0.6s var(--out);
+}
+.adv-dial.is-live .adv-dial__read.is-on {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.08s;
+}
+.adv-dial.is-live .adv-dial__strip {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  margin: 26px 0 0;
+  padding: 0;
+}
+.adv-dial.is-live .adv-dial__strip li {
+  width: 42px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tone);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s var(--out);
+}
+.adv-dial.is-live .adv-dial__strip li.is-on {
+  transform: scaleX(1);
+}
+.adv-dial.is-live .adv-dial__hand {
+  display: block;
+  transition: opacity 0.4s var(--out);
+}
+.adv-dial.is-live.is-done .adv-dial__hand {
+  opacity: 0;
+}
+.adv-dial.is-live .adv-dial__art {
+  display: flex;
+  opacity: 0;
+  scale: 0.96;
+  transition: opacity 0.3s var(--out), scale 0.6s var(--out);
+}
+.adv-dial.is-live .adv-dial__art.is-on {
+  opacity: 1;
+  scale: 1;
+}
+.adv-dial.is-live .adv-dial__art path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s var(--out) 0.1s;
+}
+.adv-dial.is-live .adv-dial__art.is-on path {
+  stroke-dashoffset: 0;
+}
+.adv-dial.is-live .adv-dial__node.is-on span {
+  background: var(--tone);
+  color: #fff;
+  scale: 1.06;
+}
+.adv-dial.is-live .adv-dial__node.is-on span::before {
+  background: #fff;
+}
+.adv-dial.is-live.is-done .adv-dial__node span {
+  background: var(--adv-green);
+  color: #fff;
+}
+.adv-dial.is-live.is-done .adv-dial__node span::before {
+  background: var(--lime);
+}
+
+/* ================= 4a + 4b: one lighter panel ================= */
+.adv-orbit,
+.adv-arc {
+  background: var(--snow);
+  margin-inline: clamp(8px, 1.4vw, 20px);
+}
+.adv-orbit {
+  border-radius: 40px 40px 0 0;
+  padding-bottom: 32px;
+}
+.adv-arc {
+  border-radius: 0 0 40px 40px;
+  padding-top: 32px;
+}
+
+/* ================= 4a. Format orbit =================
+   Motion values are the reference's own (read from its source and styles):
+   orbit 0.0075 lap/s + 0.42 lap per scroll pass, scale 0.76 to 1 by depth,
+   threads 1.6px dashes .006/.018 drifting -0.24 per 3.6 s, the read thread
+   2.4px dashes .012/.012 per 1.4 s, 0.32 s state changes on ease (.22,1,.36,1). */
+.adv-orbit {
+  --o-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --o-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.adv-orbit__stage {
+  position: relative;
+  display: grid;
+  gap: 40px;
+}
+.adv-orbit__threads {
+  display: none;
+}
+.adv-orbit__card {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(28px, 3.4vw, 44px) clamp(24px, 3.2vw, 44px) clamp(22px, 2.6vw, 32px);
+  border-radius: 36px;
+  background: rgba(255, 255, 255, 0.82);
+}
+.adv-orbit__card .rl-h2 {
+  margin-top: 14px;
+}
+.adv-orbit__body {
+  margin-top: 14px;
+  max-width: 46ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* centre pill: the label stays, the active format slides in from below */
+.adv-orbit__live {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  margin-top: 22px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.66);
+  box-shadow: inset 0 0 0 1px var(--line), 0 8px 18px -12px rgba(15, 18, 23, 0.25);
+  text-align: left;
+}
+.adv-orbit__live-k {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.adv-orbit__live-k i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--adv-green);
+  animation: adv-orbit-live 1.6s var(--o-ease) infinite;
+}
+@keyframes adv-orbit-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.adv-orbit__live-stack {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  display: grid;
+  overflow: hidden;
+}
+.adv-orbit__live-item {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  opacity: 0;
+  translate: 0 70%;
+  transition: opacity 0.2s var(--o-ease), translate 0.32s var(--o-ease);
+}
+.adv-orbit__live-item.is-past {
+  translate: 0 -70%;
+}
+.adv-orbit__live-item.is-on {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.32s var(--o-ease) 80ms, translate 0.6s var(--o-expo) 80ms;
+}
+.adv-orbit__live-item b {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--tone);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.adv-orbit__live-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.adv-orbit__live-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* tiles: a tinted 4:3 frame holding a drawing of the format, chip below */
+.adv-orbit__tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 14px;
+}
+.adv-orbit__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.adv-orbit__frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 22px;
+  background: var(--tone-soft);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 18, 23, 0.06), 0 24px 40px -24px rgba(15, 18, 23, 0.35);
+  transition: box-shadow 0.32s var(--o-ease);
+}
+.adv-orbit__tile .adv-pill {
+  margin-top: 10px;
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color 0.32s var(--o-ease);
+}
+.adv-orbit__tile.is-reading .adv-orbit__frame {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--tone), 0 24px 40px -22px rgba(15, 18, 23, 0.45);
+}
+.adv-orbit__tile.is-reading .adv-pill {
+  color: var(--tone);
+}
+
+/* format drawings */
+.adv-fd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(14, 15, 13, 0.06), 0 10px 20px -14px rgba(14, 15, 13, 0.4);
+  transition: transform 0.9s var(--o-ease);
+}
+.adv-orbit__tile:hover .adv-fd {
+  transform: scale(1.06);
+}
+.adv-fd i {
+  display: block;
+}
+.adv-fd__img {
+  background: var(--tone);
+  opacity: 0.85;
+}
+.adv-fd__bar {
+  height: 6px;
+  width: 80%;
+  border-radius: 3px;
+  background: rgba(14, 15, 13, 0.14);
+}
+.adv-fd__bar--s {
+  width: 55%;
+}
+.adv-fd__bar--xs {
+  width: 32%;
+  background: color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.adv-fd__btn {
+  flex: none;
+  width: 34px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.adv-fd__lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.adv-fd--native {
+  width: 76%;
+  padding-bottom: 9px;
+  overflow: hidden;
+}
+.adv-fd--native .adv-fd__img {
+  aspect-ratio: 1.91;
+  margin-bottom: 2px;
+}
+.adv-fd--native .adv-fd__bar {
+  margin-left: 9px;
+}
+.adv-fd--display {
+  width: 54%;
+  aspect-ratio: 6 / 5;
+  padding-bottom: 8px;
+  overflow: hidden;
+}
+.adv-fd--display .adv-fd__img {
+  flex: 1;
+}
+.adv-fd--display .adv-fd__bar,
+.adv-fd--display .adv-fd__btn {
+  margin-left: 8px;
+}
+.adv-fd--video {
+  position: relative;
+  width: 80%;
+  aspect-ratio: 16 / 9;
+  background: var(--adv-green);
+}
+.adv-fd__play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -35% -50%;
+  border-left: 16px solid var(--lime);
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+}
+.adv-fd__track {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+.adv-fd__track i {
+  width: 100%;
+  height: 100%;
+  background: var(--lime);
+  transform: scaleX(0.4);
+  transform-origin: left;
+}
+.adv-fd--push {
+  width: 80%;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 12px;
+}
+.adv-fd__icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--tone);
+}
+.adv-fd--banner {
+  width: 92%;
+  aspect-ratio: 728 / 90;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.adv-fd--banner .adv-fd__img {
+  height: 100%;
+  aspect-ratio: 1;
+}
+.adv-fd--banner .adv-fd__bar {
+  height: 3px;
+}
+.adv-fd--banner .adv-fd__lines {
+  gap: 3px;
+}
+.adv-fd--banner .adv-fd__btn {
+  width: 22px;
+  height: 8px;
+}
+.adv-fd--social {
+  width: 84%;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 7px;
+  border-radius: 999px;
+}
+.adv-fd__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-fd--social .adv-fd__bar {
+  height: 5px;
+}
+.adv-fd--social .adv-fd__btn {
+  width: 28px;
+  height: 18px;
+}
+
+.adv-orbit__cols {
+  list-style: none;
+  margin: clamp(48px, 6vw, 80px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px clamp(24px, 4vw, 56px);
+}
+.adv-orbit__cols h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.adv-orbit__cols h3::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-orbit__cols p {
+  margin-top: 10px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.adv-orbit__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-top: 40px;
+  padding: 18px 18px 18px 26px;
+  border-radius: 20px;
+  background: var(--adv-card);
+  box-shadow: var(--adv-shadow);
+}
+.adv-orbit__bar p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.adv-orbit__bar strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.adv-orbit__link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-dark);
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: background-color 0.3s var(--out);
+}
+.adv-orbit__link:hover {
+  background: var(--green);
+}
+.adv-orbit__link svg {
+  transition: transform 0.35s var(--out);
+}
+.adv-orbit__link:hover svg {
+  transform: translateX(3px);
+}
+
+@media (min-width: 901px) {
+  .adv-orbit__stage {
+    display: grid;
+    place-items: center;
+    gap: 0;
+    height: var(--orbit-h, clamp(780px, 116svh, 1040px));
+  }
+  /* The threads are drawn on one canvas (see FormatOrbit.tsx). As SVG paths
+     re-stretched every frame they forced layout and a full repaint per frame. */
+  .adv-orbit__threads {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .adv-orbit__card {
+    width: min(740px, 54vw);
+  }
+  .adv-orbit__tiles {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .adv-orbit__tile {
+    --tw: clamp(170px, 15vw, 230px);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--tw);
+    margin: calc(-0.42 * var(--tw)) 0 0 calc(-0.5 * var(--tw));
+    pointer-events: auto;
+    will-change: transform;
+  }
+  .adv-orbit__stage:not(.is-live) .adv-orbit__tile,
+  .adv-orbit__stage:not(.is-live) .adv-orbit__threads {
+    visibility: hidden;
+  }
+  .adv-orbit__stage.is-idle .adv-orbit__live-k i {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv-orbit__live-k i {
+    animation: none;
+  }
+  .adv-orbit__live-item {
+    transition: none;
+  }
+}
+
+/* ================= 4b. Metric arc ================= */
+.adv-arc__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+.adv-arc__copy .rl-h2 {
+  margin-top: 16px;
+}
+.adv-arc__body {
+  margin-top: 14px;
+  max-width: 46ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.adv-arc__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.adv-arc__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--adv-card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.3s var(--out), color 0.3s var(--out);
+}
+.adv-arc__group::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-arc__group span {
+  font-family: var(--font-fig);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.adv-arc__group[aria-pressed='true'] {
+  background: var(--tone);
+  color: #fff;
+}
+.adv-arc__group[aria-pressed='true']::before {
+  background: #fff;
+}
+.adv-arc__group[aria-pressed='true'] span {
+  color: rgba(255, 255, 255, 0.85);
+}
+.adv-arc__card,
+.adv-arc__wheel {
+  display: none;
+}
+
+/* static list (reduced motion and phones) */
+.adv-arc__list {
+  display: grid;
+  gap: 40px;
+  margin-top: 40px;
+}
+.adv-arc__list h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.adv-arc__list h3::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-arc__list ul {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+}
+.adv-arc__list li {
+  padding: 20px;
+  border-radius: var(--adv-radius-s);
+  background: var(--adv-card);
+  box-shadow: var(--adv-shadow);
+}
+.adv-arc__list h4 {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.adv-arc__list li > p {
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.adv-arc__list .adv-arc__list-v {
+  margin: 0;
+  font-size: 13px;
+}
+.adv-arc__list-v b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--tone);
+}
+.adv-arc__card-sub {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.adv-arc__card-shown {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.adv-arc__card-shown b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* live: pinned wheel */
+.adv-arc.is-live .adv-arc__list {
+  display: none;
+}
+.adv-arc.is-live {
+  padding-bottom: 0;
+}
+.adv-arc.is-live .adv-arc__track {
+  position: relative;
+  height: 100vh;
+  min-height: 680px;
+  overflow: hidden;
+  padding-top: 104px;
+}
+.adv-arc.is-live .adv-arc__top {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: start;
+  gap: 32px;
+}
+.adv-arc.is-live .adv-arc__card {
+  display: grid;
+  position: relative;
+  z-index: 3;
+  margin-top: 30px;
+  padding: 20px 22px;
+  border-radius: 22px;
+}
+.adv-arc__panel {
+  grid-area: 1 / 1;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.25s var(--out), translate 0.5s var(--out);
+}
+.adv-arc__panel.is-on {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.06s;
+}
+.adv-arc__card-k {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tone);
+}
+.adv-arc__card-k span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: 1px;
+}
+.adv-arc__card-k .adv-arc__count {
+  font-family: var(--font-fig);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.adv-arc__card-k .adv-arc__count::before {
+  display: none;
+}
+.adv-arc__card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.adv-arc__card-title i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--tone-soft) radial-gradient(circle, var(--tone) 0 4px, transparent 4.5px);
+}
+.adv-arc__panel .adv-arc__card-sub {
+  margin-top: 6px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.adv-arc__card-body {
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.adv-arc__panel .adv-arc__card-shown {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.adv-arc.is-live .adv-arc__wheel {
+  --R: max(620px, 60vw);
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: calc(max(100vh, 680px) - 286px + var(--R));
+  width: 0;
+  height: 0;
+}
+.adv-arc__disc,
+.adv-arc__ring {
+  position: absolute;
+  left: calc(var(--R) * -1);
+  top: calc(var(--R) * -1);
+  width: calc(var(--R) * 2);
+  height: calc(var(--R) * 2);
+}
+.adv-arc__disc {
+  border-radius: 50%;
+  background: radial-gradient(60% 60% at 50% 0%, #fff 60%, #f4f4f0);
+  box-shadow: 0 0 0 1px rgba(14, 15, 13, 0.06), 0 -30px 60px -40px rgba(14, 15, 13, 0.25);
+}
+.adv-arc__ring {
+  overflow: visible;
+  will-change: transform;
+}
+.adv-arc__ticks {
+  fill: none;
+  stroke: rgba(14, 15, 13, 0.18);
+  stroke-width: 2.4;
+}
+.adv-arc__seg {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.adv-arc__pointer {
+  position: absolute;
+  left: -6px;
+  top: calc(var(--R) * -1 - 42px);
+  width: 12px;
+  height: 12px;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.adv-arc__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--adv-card);
+  box-shadow: 0 0 0 1px rgba(14, 15, 13, 0.09), 0 12px 24px -16px rgba(14, 15, 13, 0.35);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  visibility: hidden;
+  transition: background-color 0.3s var(--out), color 0.3s var(--out);
+}
+.adv-arc__label::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-arc__label.is-on {
+  background: var(--tone);
+  color: #fff;
+}
+.adv-arc__label.is-on::before {
+  background: #fff;
+}
+.adv-arc__inside {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--R) * -1 + 44px);
+  width: min(440px, 80vw);
+  translate: -50% 0;
+  display: grid;
+  text-align: center;
+}
+.adv-arc__ex {
+  grid-area: 1 / 1;
+  opacity: 0;
+  translate: 0 10px;
+  transition: opacity 0.25s var(--out), translate 0.5s var(--out);
+}
+.adv-arc__ex.is-on {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.06s;
+}
+.adv-arc__ex-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.adv-arc__ex-k::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.adv-arc__ex-v {
+  margin-top: 6px;
+}
+.adv-arc__ex-v b {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 4.6vw, 64px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--tone);
+}
+.adv-arc__ex-v span {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.adv-arc__ex-line {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.adv-arc__ex dl {
+  margin: 14px auto 0;
+  max-width: 360px;
+  text-align: left;
+}
+.adv-arc__ex dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.adv-arc__ex dt {
+  color: var(--ink-2);
+}
+.adv-arc__ex dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ================= small screens ================= */
+@media (max-width: 900px) {
+  .adv-dial__review {
+    grid-template-columns: 1fr;
+  }
+  .adv-dial__sheet {
+    overflow-x: auto;
+  }
+  .adv-dial__dial {
+    --d: min(300px, 62vw);
+  }
+  .adv-dial__node span {
+    min-height: 28px;
+    padding: 0 10px 0 8px;
+    font-size: 12px;
+  }
+  .adv-orbit__cols {
+    grid-template-columns: 1fr;
+  }
+  .adv-orbit__bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adv-dial__read,
+  .adv-dial__art,
+  .adv-arc__panel,
+  .adv-arc__ex {
+    transition: none;
+  }
+}

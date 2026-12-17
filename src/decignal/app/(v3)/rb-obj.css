@@ -1,0 +1,6 @@
+/* Line-art hero (11-23): the ink street drawn live in SVG fills the hero floor */
+html .v3 .ln-live { position: relative; width: 100%; height: 100%; min-height: 0; color: var(--rb-ink); }
+html .v3 .ln-live svg { position: absolute; inset: 0; }
+@media (max-width: 899.98px) {
+  html .v3 .hm-hero-floor.fx-wrap:has(.ln-live) { aspect-ratio: 990 / 312; }
+}

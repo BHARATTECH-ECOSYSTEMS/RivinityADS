@@ -1,0 +1,864 @@
+/* Home, 11-22 r2 after Lume Stitches (components/rb/home/Lume.tsx, Live.tsx). Transform and opacity only. */
+
+/* ---------- 1. Hero ---------- */
+.rb-hero {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  /* a tall window does not stretch the hero into an empty band: height follows the width once taller than wide */
+  min-height: max(700px, min(100svh, 56vw + 300px));
+  padding-top: clamp(112px, 15vh, 140px);
+}
+.rb-hero-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(240px, 0.62fr);
+  gap: 32px clamp(32px, 4vw, 72px);
+  align-items: end;
+}
+.rb-hero-top .rb-h1 {
+  font-size: clamp(40px, 4.7vw, 76px);
+  line-height: 0.98;
+}
+.rb-hero-side {
+  padding-bottom: 6px;
+  animation: rb-in 800ms var(--rb-ease) both 520ms;
+}
+.rb-hero-side .rb-lede {
+  margin: 0;
+}
+.rb-hero-beam {
+  align-self: end;
+  margin-top: 24px;
+  margin-bottom: -2.4%;
+}
+@media (max-width: 899.98px) {
+  .rb-hero {
+    min-height: 0;
+    padding-top: 104px;
+  }
+  .rb-hero-top {
+    grid-template-columns: 1fr;
+  }
+  .rb-hero-beam {
+    width: 180%;
+    margin-left: -40%;
+    margin-top: 40px;
+  }
+}
+
+/* ---------- Section intros: a big centred headline and one quiet line ---------- */
+.rb-intro {
+  max-width: 980px;
+  margin-bottom: clamp(44px, 5.5vw, 84px);
+}
+.rb-intro .rb-lede {
+  margin-inline: auto;
+}
+
+/* ---------- 2. The desk ---------- */
+.rb-desk {
+  padding: 8px;
+  border-radius: 28px;
+  background: var(--rb-mist);
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.rb-desk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px 4px;
+}
+.rb-desk-title {
+  font: 600 14px/1 var(--display);
+  color: var(--rb-ink);
+}
+.rb-desk-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 270px;
+  gap: 8px;
+  min-height: 560px;
+}
+.rb-desk-body > * {
+  border-radius: 20px;
+  background: var(--rb-paper);
+}
+.rb-desk-side,
+.rb-desk-out {
+  padding: 18px 14px;
+  font-size: 14px;
+}
+.rb-desk-brand {
+  padding: 0 8px 14px;
+  font: 800 17px/1 var(--display);
+  color: var(--rb-ink);
+}
+.rb-desk-side li {
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: var(--rb-text);
+  line-height: 1.3;
+}
+.rb-desk-side li[data-on] {
+  background: #ffe6e5;
+  color: #b01f1b;
+  font-weight: 600;
+}
+.rb-desk .rb-desk-h {
+  margin: 22px 8px 8px;
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.rb-desk-out .rb-desk-h:first-child {
+  margin-top: 0;
+}
+.rb-desk-out li {
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rb-white);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rb-desk-owners b {
+  color: var(--rb-ink);
+}
+.rb-desk-main {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 22px;
+}
+.rb-msg {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rb-msg-k {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.rb-msg-in {
+  justify-self: end;
+  max-width: 72%;
+  padding: 12px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--rb-ink);
+  color: #fff;
+}
+.rb-msg-app {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.rb-msg-app > img {
+  width: 42px;
+  height: auto;
+  margin-top: 4px;
+}
+.rb-msg-app p {
+  padding: 12px 16px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--rb-white);
+}
+.rb-desk .rb-desk-team {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rb-desk-team li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 12px;
+  background: var(--rb-white);
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.rb-desk-team img {
+  width: 30px;
+  height: auto;
+}
+.rb-desk-team b {
+  display: block;
+  color: var(--rb-ink);
+  font-weight: 600;
+}
+.rb-desk-team li > i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rb-mist);
+  overflow: hidden;
+}
+.rb-desk-team li > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--c);
+  transform: scaleX(var(--p));
+  transform-origin: 0 50%;
+  transition: transform 1600ms var(--rb-ease);
+  transition-delay: calc(1200ms + var(--n, 0) * 150ms);
+}
+.rb-msg-flag {
+  margin-left: 54px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fff0ef;
+}
+.rb-msg-flag .rb-msg-k {
+  color: #b01f1b;
+  font-weight: 600;
+}
+.rb-desk-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: 54px;
+}
+.rb-desk-act {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--rb-white);
+  color: var(--rb-ink);
+  font: 600 13px/1 var(--text);
+}
+.rb-desk-act[data-kind="go"] {
+  background: var(--rb-red-ink);
+  color: #fff;
+}
+.rb-desk-note {
+  margin-top: 16px;
+  text-align: center;
+}
+/* the conversation plays once the desk is in view: message in, the app answers, the teams fill, the flag, the actions */
+[data-u="desk"] :is(.rb-msg, .rb-desk-acts, .rb-desk-team li) {
+  transform-origin: 0 100%;
+  transition:
+    opacity 400ms ease,
+    transform 600ms var(--rb-spring);
+}
+html.u-on [data-u="desk"]:not(.in) :is(.rb-msg, .rb-desk-acts, .rb-desk-team li) {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+html.u-on [data-u="desk"]:not(.in) .rb-desk-team li > i > i {
+  transform: scaleX(0);
+}
+[data-u="desk"] .rb-msg-in {
+  transform-origin: 100% 100%;
+  transition-delay: 250ms;
+}
+[data-u="desk"] .rb-msg-app {
+  transition-delay: 750ms;
+}
+[data-u="desk"] .rb-desk-team li:nth-child(1) {
+  transition-delay: 1000ms;
+  --n: 0;
+}
+[data-u="desk"] .rb-desk-team li:nth-child(2) {
+  transition-delay: 1150ms;
+  --n: 1;
+}
+[data-u="desk"] .rb-desk-team li:nth-child(3) {
+  transition-delay: 1300ms;
+  --n: 2;
+}
+[data-u="desk"] .rb-msg-flag {
+  transition-delay: 2100ms;
+}
+[data-u="desk"] .rb-desk-acts {
+  transition-delay: 2400ms;
+}
+@media (max-width: 1059.98px) {
+  .rb-desk-body {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .rb-desk-side {
+    display: none;
+  }
+}
+@media (max-width: 699.98px) {
+  .rb-desk {
+    padding: 6px;
+    border-radius: 22px;
+  }
+  .rb-desk-body {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .rb-desk-out {
+    display: none;
+  }
+  .rb-desk-main {
+    padding: 14px;
+  }
+  .rb-msg-in {
+    max-width: 88%;
+  }
+  .rb-msg-flag,
+  .rb-desk-acts {
+    margin-left: 0;
+  }
+  .rb-desk-team li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .rb-desk-team li > i {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- 3. Where work arrives: tiles around the headline, drifting with the cursor ---------- */
+.rb-conn-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(560px, 52vw, 720px);
+}
+.rb-conn-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 640px;
+}
+.rb-conn-copy .rb-lede {
+  margin-inline: auto;
+}
+.rb-conn-tiles {
+  position: absolute;
+  inset: 0;
+}
+.rb-tile {
+  position: absolute;
+  z-index: 1;
+  width: clamp(96px, 8.4vw, 124px);
+  rotate: var(--r, 0deg);
+}
+.rb-tile[data-n="0"] {
+  left: 2%;
+  top: 4%;
+  --r: -5deg;
+}
+.rb-tile[data-n="1"] {
+  left: 13%;
+  top: 40%;
+  --r: 4deg;
+}
+.rb-tile[data-n="2"] {
+  left: 3%;
+  top: 72%;
+  --r: -3deg;
+}
+.rb-tile[data-n="3"] {
+  right: 3%;
+  top: 8%;
+  --r: 5deg;
+}
+.rb-tile[data-n="4"] {
+  right: 12%;
+  top: 54%;
+  --r: -4deg;
+}
+.rb-tile-in {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  aspect-ratio: 1;
+  padding: 16px 10px 12px;
+  border-radius: 24px;
+  background: var(--rb-card);
+  color: var(--c);
+  text-align: center;
+  transition:
+    opacity 500ms ease,
+    transform 700ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 90ms);
+}
+.rb-tile-in b {
+  color: var(--rb-ink);
+  font: 600 13px/1.2 var(--text);
+}
+html.u-on [data-u="pop"]:not(.in) {
+  opacity: 0;
+  transform: scale(0.8) translateY(20px);
+}
+.rb-tile-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: 220px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rb-ink);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  rotate: calc(var(--r) * -1);
+  opacity: 0;
+  transform: translate(-50%, -6px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 260ms var(--rb-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rb-tile:hover {
+    z-index: 3;
+  }
+  .rb-tile:hover .rb-tile-in {
+    transform: scale(1.06) rotate(calc(var(--r) * -1));
+    transition-delay: 0ms;
+  }
+  .rb-tile:hover .rb-tile-tip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@media (max-width: 1199.98px) {
+  .rb-conn-stage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .rb-conn-tiles {
+    position: static;
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 40px;
+  }
+  .rb-tile {
+    position: static;
+    width: auto;
+  }
+  .rb-tile-in {
+    border-radius: 18px;
+    padding: 10px 4px 8px;
+  }
+  .rb-tile-in svg {
+    width: 22px;
+    height: 22px;
+  }
+  .rb-tile-in b {
+    font-size: 13px;
+  }
+  .rb-tile-tip {
+    display: none;
+  }
+}
+@media (max-width: 699.98px) {
+  .rb-conn-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 4. Three workflows behind red tabs ---------- */
+.rb-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.rb-tabs-list button {
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rb-mist);
+  color: var(--rb-ink);
+  font: 600 14px/1 var(--text);
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 160ms var(--rb-ease);
+}
+.rb-tabs-list button:active {
+  transform: scale(0.96);
+}
+.rb-tabs-list button[aria-selected="true"] {
+  background: var(--rb-red-ink);
+  color: #fff;
+}
+.rb-tabs-list button:focus-visible {
+  outline: 2px solid var(--rb-ink, #1d1d1d);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rb-tabs-list button[aria-selected="false"]:hover {
+    background: #dcdcda;
+  }
+}
+.rb-tabs-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 8px;
+  margin: 36px 0 40px;
+  padding: 8px;
+  border-radius: 28px;
+  background: var(--rb-mist);
+  animation: rb-tab-in 520ms var(--rb-ease) both;
+}
+@keyframes rb-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.rb-tabs-ask,
+.rb-tabs-result {
+  position: relative;
+  padding: clamp(22px, 2.6vw, 36px);
+  border-radius: 22px;
+  background: var(--rb-paper);
+}
+.rb-tabs-panel .rb-tabs-k {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.rb-tabs-q {
+  font: 700 clamp(20px, 1.7vw, 24px) / 1.25 var(--display);
+  color: var(--rb-ink);
+}
+.rb-tabs-panel .rb-tabs-src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 22px;
+  font-size: 14px;
+  color: var(--rb-quiet);
+}
+.rb-tabs-result {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 380px;
+}
+.rb-tabs-card {
+  max-width: 78%;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--rb-white);
+  font-size: 15px;
+  animation: rb-in 500ms var(--rb-ease) both 120ms;
+}
+.rb-tabs-card + .rb-tabs-card {
+  animation-delay: 240ms;
+}
+.rb-tabs-out {
+  font: 600 18px/1.35 var(--display);
+  color: var(--rb-ink);
+}
+.rb-tabs-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-top: 18px;
+}
+.rb-tabs-char {
+  position: absolute;
+  right: clamp(14px, 2vw, 32px);
+  bottom: clamp(14px, 2vw, 28px);
+  width: clamp(90px, 10vw, 150px);
+  height: auto;
+  animation: rb-drop 800ms var(--rb-spring) both 200ms;
+}
+@media (max-width: 899.98px) {
+  .rb-tabs-panel {
+    grid-template-columns: 1fr;
+  }
+  .rb-tabs-card {
+    max-width: none;
+  }
+  .rb-tabs-result {
+    min-height: 0;
+    padding-bottom: 130px;
+  }
+}
+
+/* ---------- 5. Who it is for, held: the lines swap and the beam comes into colour ---------- */
+.rb-pin {
+  position: relative;
+  height: calc(var(--n) * 55svh + 100svh);
+}
+.rb-for-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 100svh;
+  /* centre the words in the space above the beam, not the whole window */
+  padding: 72px var(--rb-gut) clamp(120px, 21vw, 300px);
+  text-align: center;
+  overflow: hidden;
+}
+.rb-for-lines {
+  display: grid;
+  margin: 0;
+  font: 800 clamp(44px, 7.4vw, 124px) / 0.95 var(--display);
+  color: var(--rb-ink);
+}
+.rb-for-line {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(40%);
+  transition:
+    opacity 420ms ease,
+    transform 700ms var(--rb-ease);
+}
+.rb-for-stage:not([data-step]) .rb-for-line[data-i="0"],
+.rb-for-stage[data-step="0"] .rb-for-line[data-i="0"],
+.rb-for-stage[data-step="1"] .rb-for-line[data-i="1"],
+.rb-for-stage[data-step="2"] .rb-for-line[data-i="2"],
+.rb-for-stage[data-step="3"] .rb-for-line[data-i="3"],
+.rb-for-stage[data-step="4"] .rb-for-line[data-i="4"] {
+  opacity: 1;
+  transform: none;
+}
+.rb-for-stage[data-step="1"] .rb-for-line[data-i="0"],
+.rb-for-stage[data-step="2"] .rb-for-line:is([data-i="0"], [data-i="1"]),
+.rb-for-stage[data-step="3"] .rb-for-line:is([data-i="0"], [data-i="1"], [data-i="2"]),
+.rb-for-stage[data-step="4"] .rb-for-line:is([data-i="0"], [data-i="1"], [data-i="2"], [data-i="3"]) {
+  transform: translateY(-40%);
+}
+.rb-for-stage .rb-for-lede {
+  margin: 24px auto 0;
+  max-width: 34em;
+}
+.rb-for-stage .rb-for-links {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 22px;
+  margin-top: 22px;
+}
+.rb-for-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rb-ink);
+  font: 600 15px/1.3 var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rb-for-links a:hover {
+    color: var(--rb-red);
+  }
+}
+.rb-for-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3%;
+  aspect-ratio: 2880 / 760;
+}
+.rb-for-beam img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+}
+.rb-for-colour {
+  opacity: 0;
+}
+@media (max-width: 699.98px) {
+  .rb-for-beam {
+    left: -40%;
+    right: -40%;
+  }
+}
+
+/* ---------- 6. What changes: three cards drop onto the beam ---------- */
+.rb-chg-stage {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 2880 / 1240;
+}
+.rb-chg-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.rb-chg-beam .rb-beam-strip,
+.rb-chg-beam .rb-char {
+  animation: none;
+}
+.rb-chg-cards {
+  position: absolute;
+  left: 30%;
+  width: 52%;
+  bottom: 16.5cqw;
+  display: flex;
+  align-items: end;
+  gap: 1.4cqw;
+}
+.rb-chg-cards li {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 17cqw;
+  padding: clamp(16px, 1.6cqw, 26px);
+  border-radius: 22px;
+  background: var(--rb-card);
+  rotate: calc((var(--i) - 1) * 3deg);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 300ms ease,
+    transform 900ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 220ms + 150ms);
+}
+.rb-chg-cards li:nth-child(2) {
+  rotate: -2deg;
+  min-height: 18.5cqw;
+}
+.rb-chg-cards p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rb-chg-cards .rb-h3 {
+  font-size: clamp(19px, 1.7cqw, 24px);
+}
+html.u-on [data-u="drop"]:not(.in) .rb-chg-cards li {
+  opacity: 0;
+  transform: translateY(-140px) rotate(8deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-u="drop"].in .rb-chg-cards li:hover {
+    transform: translateY(-8px);
+    transition: transform 360ms var(--rb-spring);
+  }
+}
+.rb-chg .rb-centre:last-child {
+  margin-top: 40px;
+}
+@media (max-width: 1199.98px) {
+  .rb-chg-stage {
+    aspect-ratio: auto;
+    padding-bottom: 46vw;
+  }
+  .rb-chg-beam {
+    width: 180%;
+    left: -40%;
+  }
+  .rb-chg-cards {
+    position: static;
+    width: min(var(--rb-max), 100% - var(--rb-gut) * 2);
+    margin-inline: auto;
+    gap: 10px;
+  }
+  .rb-chg-cards li,
+  .rb-chg-cards li:nth-child(2) {
+    rotate: 0deg;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .rb-chg-cards {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 26px;
+  }
+}
+/* ---------- 7. Stages ---------- */
+.rb-stg-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rb-stg-list li {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: clamp(22px, 2.4vw, 34px);
+  border-radius: 24px;
+  background: var(--rb-card);
+}
+.rb-stg-len {
+  font: 800 clamp(30px, 3vw, 44px) / 1 var(--display);
+  color: var(--rb-red);
+}
+.rb-stg-list p {
+  font-size: 15px;
+}
+.rb-stg-list .rb-stg-out {
+  margin-top: 8px;
+  color: var(--rb-quiet);
+}
+.rb-stg-out b {
+  color: var(--rb-ink);
+  font-weight: 600;
+}
+.rb-stg-foot,
+.rb-launch-foot {
+  margin-top: 36px;
+}
+@media (max-width: 899.98px) {
+  .rb-stg-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-beam-strip,
+  .rb-char,
+  .rb-hero-side,
+  .rb-tabs-panel,
+  .rb-tabs-card,
+  .rb-tabs-char {
+    animation: none;
+  }
+}
+
+.rb-msg-in .rb-msg-k {
+  color: #b9b9b9;
+}
+
+/* the rebuild's paragraph reset (.v3 … p) outranks single-class margins; the home's own spacing restated above it */
+.v3 .rb-main :is(.rb-intro, .rb-centre, .rb-conn-copy) .rb-lede {
+  margin: 16px auto 0;
+}
+.v3 .rb-main .rb-desk .rb-desk-h {
+  margin: 22px 8px 8px;
+}
+.v3 .rb-main .rb-desk-out .rb-desk-h:first-child {
+  margin-top: 0;
+}
+.v3 .rb-main .rb-desk .rb-desk-team {
+  margin-top: 8px;
+}
+.v3 .rb-main .rb-desk-note {
+  margin-top: 16px;
+}
+.v3 .rb-main .rb-tabs-panel .rb-tabs-k {
+  margin-bottom: 8px;
+}
+.v3 .rb-main .rb-tabs-panel .rb-tabs-src {
+  margin-top: 22px;
+}
+.v3 .rb-main .rb-for-stage .rb-for-lede {
+  margin: 24px auto 0;
+}
+.v3 .rb-main .rb-for-stage .rb-for-links {
+  margin-top: 22px;
+}
+.v3 .rb-main .rb-stg-list .rb-stg-out {
+  margin-top: 8px;
+}
+.v3 .rb-main .rb-hero-side .rb-lede {
+  margin: 0;
+}

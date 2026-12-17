@@ -1,0 +1,260 @@
+/* ---------- One theme, every page (Aarav 11-23, after Qora and Hirepath) ----------
+   One warm ground under the whole site. No panels, no tinted bands, no fibre, no stitched seams, no lines between
+   sections: sections are separated by space alone. Everything that sits on the ground and is meant to be read as an
+   object (cards, tiles, wells, the hero stage) is one white surface with one soft layered shadow; colour lives in
+   the felt figures and small accents, never in backgrounds. Loaded last (layout.tsx); `html .v3` outranks the
+   page sheets that load after the layout's. */
+.v3 {
+  --rb-ground: #f8f6f1;
+  --rb-paper: #ffffff;
+  --rb-card: #ffffff;
+  --rb-mist: #f1eee8;
+  --rb-well: #f3f1ec;
+  --rb-lift:
+    0 0 0 1px rgb(29 29 29 / 0.045),
+    0 0.6px 0.6px -1.25px rgb(29 29 29 / 0.1),
+    0 2.3px 2.3px -2.5px rgb(29 29 29 / 0.09),
+    0 10px 14px -4px rgb(29 29 29 / 0.05);
+  --rb-lift-hi:
+    0 0 0 1px rgb(29 29 29 / 0.05),
+    0 1px 1px -1px rgb(29 29 29 / 0.12),
+    0 6px 8px -4px rgb(29 29 29 / 0.08),
+    0 22px 30px -10px rgb(29 29 29 / 0.1);
+}
+html .v3 {
+  background: var(--rb-ground);
+}
+
+/* the ground runs edge to edge: no inset panels, no gaps, no seams */
+html .v3 .rb-main {
+  gap: 0;
+  padding: 0;
+}
+html .v3 .rb-main > section,
+html .v3 .rb-main > section:is(:nth-of-type(2n)),
+html .v3 .rb-main > .rb-cx {
+  --rb-paper: #ffffff;
+  --rb-card: #ffffff;
+  --rb-mist: #f1eee8;
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+html .v3 .rb-seam,
+html .v3 .rb-main .rb-seam {
+  display: none;
+}
+
+/* the close and the index sit on the same ground */
+html .v3 .rb-foot {
+  padding: 0;
+}
+html .v3 .rb-foot-close,
+html .v3 .rb-foot-index {
+  border-radius: 0;
+  background: transparent;
+}
+
+/* ---------- surfaces: every card, tile and well is the same white object ---------- */
+html .v3 .rb-main :is(
+    .rb-ai-tiles .rb-ai-row,
+    .rb-ab-tiles > li,
+    .rb-fc-tr:not(.rb-fc-th),
+    .rb-sc-sheet li,
+    .rb-sb-side,
+    .rb-ip-segs li,
+    .rb-ip-fn,
+    .rb-im-tile,
+    .rb-ih-tile,
+    .rb-fr-col
+  ) {
+  background: #ffffff;
+  box-shadow: var(--rb-lift);
+}
+html .v3 .rb-main .rb-fr-col { overflow: hidden; padding: 0 18px 8px; border-radius: 20px; }
+html .v3 .rb-main .rb-fr-top { margin: 0 -18px 4px; padding: 14px 18px 0; border-radius: 0; border-bottom: 0; background: var(--rb-well); }
+html .v3 .rb-main .rb-tag-card { background: #ffffff; box-shadow: var(--rb-lift); }
+@media (hover: hover) and (pointer: fine) {
+  html .v3 .rb-main :is(.rb-ai-tiles .rb-ai-row, .rb-tag-card, .rb-ab-tiles > li, .rb-sc-sheet li, .rb-ip-segs li, .rb-im-tile, .rb-fc-tr:not(.rb-fc-th)) {
+    transition: box-shadow 300ms var(--rb-ease), translate 300ms var(--rb-ease), background 240ms ease;
+  }
+  html .v3 .rb-main :is(.rb-ai-tiles .rb-ai-row, .rb-tag-card, .rb-ab-tiles > li, .rb-sc-sheet li, .rb-ip-segs li, .rb-im-tile, .rb-fc-tr:not(.rb-fc-th)):hover {
+    background: #ffffff;
+    box-shadow: var(--rb-lift-hi);
+    translate: 0 -2px;
+  }
+}
+
+/* ---------- no dividing lines: rows and items are separated by space ---------- */
+html .v3 .rb-main .rb-at-list li,
+html .v3 .rb-main .rb-at-list li:nth-child(n) {
+  border-top: 0;
+}
+html .v3 .rb-main .rb-at-list { gap: 12px; }
+html .v3 .rb-src::after,
+html .v3 .rb-tabs-stage::after {
+  display: none;
+}
+html .v3 .rb-main .rb-src-item { border-bottom: 0; }
+html .v3 .rb-chg-cards li { border-top: 0; }
+html .v3 .rb-hs-cols > div { border-top: 0; }
+html .v3 .rb-main .rb-stg-list .rb-stg-out { outline: 0; }
+
+/* ---------- the nav: a floating glass droplet (after Qora) ---------- */
+html .v3 .rb-nav {
+  top: 14px;
+  width: min(330px, 100% - 28px);
+  transition: width 520ms cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+html .v3 .rb-nav[data-small]:not([data-open]) { width: min(250px, 100% - 28px); }
+html .v3 .rb-nav[data-open] { width: min(360px, 100% - 28px); }
+html .v3 .rb-nav-pill {
+  border-radius: 32px;
+  background: rgb(250 248 244 / 0.58);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  color: var(--rb-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(29 29 29 / 0.05),
+    0 0 0 1px rgb(29 29 29 / 0.06),
+    0 0.6px 0.6px -1.25px rgb(0 0 0 / 0.1),
+    0 2.3px 2.3px -2.5px rgb(0 0 0 / 0.09),
+    0 12px 22px -6px rgb(0 0 0 / 0.08);
+  transform-origin: 50% 0;
+  animation: rb-drop-a 620ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  transition: border-radius 520ms cubic-bezier(0.34, 1.32, 0.64, 1), background-color 300ms ease;
+}
+html .v3 .rb-nav[data-small] .rb-nav-pill { animation-name: rb-drop-b; }
+html .v3 .rb-nav[data-open] .rb-nav-pill { border-radius: 26px; background: rgb(250 248 244 / 0.9); -webkit-backdrop-filter: blur(32px) saturate(1.8); backdrop-filter: blur(32px) saturate(1.8); animation-name: rb-drop-c; }
+/* a droplet settling: a touch wide and flat, then a touch tall, then still */
+@keyframes rb-drop-a { 0% { scale: 1; } 30% { scale: 1.035 0.94; } 60% { scale: 0.99 1.03; } 100% { scale: 1; } }
+@keyframes rb-drop-b { 0% { scale: 1; } 30% { scale: 1.035 0.94; } 60% { scale: 0.99 1.03; } 100% { scale: 1; } }
+@keyframes rb-drop-c { 0% { scale: 1; } 35% { scale: 0.985 1.02; } 70% { scale: 1.005 0.995; } 100% { scale: 1; } }
+html .v3 .rb-nav-bar { height: 60px; padding: 0 8px 0 22px; transition: height 520ms cubic-bezier(0.34, 1.32, 0.64, 1); }
+html .v3 .rb-nav[data-small]:not([data-open]) .rb-nav-bar { height: 52px; }
+html .v3 .rb-mark { color: var(--rb-ink); font-size: 19px; }
+html .v3 .rb-nav-menu { width: 42px; height: 42px; transition: width 520ms cubic-bezier(0.34, 1.32, 0.64, 1), height 520ms cubic-bezier(0.34, 1.32, 0.64, 1), transform 220ms var(--rb-spring); }
+html .v3 .rb-nav[data-small]:not([data-open]) .rb-nav-menu { width: 36px; height: 36px; }
+html .v3 .rb-menu a:not(.rb-btn) { color: var(--rb-ink); }
+html .v3 .rb-menu a[aria-current="page"] { background: rgb(29 29 29 / 0.06); }
+@media (hover: hover) and (pointer: fine) { html .v3 .rb-menu a:not(.rb-btn):hover { background: rgb(29 29 29 / 0.07); } }
+html .v3 .rb-menu li, html .v3 .rb-menu-foot { filter: blur(4px); transition: opacity 260ms ease, transform 420ms var(--rb-ease), filter 360ms ease; }
+html .v3 .rb-nav[data-open] :is(.rb-menu li, .rb-menu-foot) { filter: none; }
+html .v3 .rb-nav-peek { display: none; }
+html .v3 .rb-nav[data-hide]:not([data-open]) .rb-nav-pill { transform: none; }
+@media (prefers-reduced-motion: reduce) { html .v3 .rb-nav-pill { animation: none; } }
+
+/* ---------- footer hover: letters roll up in a wave, the same word rolling in beneath (after Qora) ---------- */
+/* each word is its own clipped row of letters, so links wrap between words */
+.rb-roll { position: relative; display: inline; }
+.rb-roll-w { display: inline-flex; overflow: hidden; vertical-align: top; line-height: 1.25; padding-bottom: 0.05em; }
+.rb-roll-w > span { display: inline-block; text-shadow: 0 1.25em currentColor; transition: translate 520ms cubic-bezier(0.65, 0, 0.35, 1); transition-delay: calc(var(--i) * 18ms); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .rb-roll-a:hover .rb-roll-w > span, .rb-roll-a:focus-visible .rb-roll-w > span { translate: 0 -1.25em; }
+}
+html .v3 .rb-foot a.rb-roll-a { text-decoration: none; }
+.rb-roll > .rb-roll-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; text-shadow: none; }
+
+/* ---------- pinned how it works (HowRun, after Hirepath) ---------- */
+html .v3 .rb-main > .rb-chg-run { padding-block: 0; }
+.rb-run { --pin: 0; position: relative; }
+.rb-run-grid { display: grid; gap: 28px; padding-block: var(--rb-sec); }
+.rb-run-copy { display: grid; align-content: start; gap: 18px; }
+html .v3 .rb-main .rb-run-list { display: grid; gap: 8px; margin-top: 14px; }
+.rb-run-list li { border-radius: 18px; transition: background 300ms ease, box-shadow 300ms ease; }
+.rb-run-list button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; cursor: pointer; }
+.rb-run-list button::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); opacity: 0.35; transition: opacity 300ms ease, scale 300ms var(--rb-spring); }
+.rb-run-k { font: 650 clamp(18px, 1.7vw, 22px) / 1.2 var(--display); color: var(--rb-quiet); transition: color 300ms ease; }
+.rb-run-list li[data-on] { background: #ffffff; box-shadow: var(--rb-lift); }
+.rb-run-list li[data-on] .rb-run-k { color: var(--rb-ink); }
+.rb-run-list li[data-on] button::before { opacity: 1; scale: 1.25; }
+.rb-run-list button:focus-visible { outline: 2px solid var(--rb-ink, #1d1d1d); outline-offset: -2px; border-radius: 18px; }
+.rb-run-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 520ms var(--rb-ease); }
+.rb-run-more > div { min-height: 0; overflow: hidden; }
+.rb-run-list li[data-on] .rb-run-more { grid-template-rows: 1fr; }
+html .v3 .rb-main .rb-run-more p { padding: 0 18px 16px 40px; font-size: 15px; line-height: 1.55; color: var(--rb-text); opacity: 0; translate: 0 -6px; transition: opacity 360ms ease 80ms, translate 420ms var(--rb-ease) 80ms; }
+.rb-run-list li[data-on] .rb-run-more p { opacity: 1; translate: none; }
+.rb-run-inline { display: none; }
+html .v3 .rb-main .rb-run-foot { margin-top: 10px; }
+.rb-run-stage { position: relative; overflow: hidden; border-radius: clamp(24px, 2.6vw, 36px); background: #ffffff; box-shadow: var(--rb-lift); aspect-ratio: 5 / 4; }
+.rb-run-scene { position: absolute; inset: 0 0 clamp(34px, 4vw, 52px); display: flex; align-items: flex-end; justify-content: center; gap: 2%; padding-inline: 8%; opacity: 0; translate: 0 36px; scale: 0.96; transition: opacity 420ms ease, translate 640ms cubic-bezier(0.34, 1.25, 0.64, 1), scale 640ms cubic-bezier(0.34, 1.25, 0.64, 1); }
+.rb-run-scene[data-past] { translate: 0 -28px; }
+.rb-run-scene[data-on] { opacity: 1; translate: none; scale: 1; z-index: 1; }
+.rb-run-fig { position: relative; z-index: 1; display: block; width: min(52%, calc(clamp(180px, 24vw, 330px) * var(--ar))); margin-bottom: -14px; }
+.rb-run-prop { display: block; width: min(24%, calc(clamp(80px, 10vw, 140px) * var(--ar))); margin-bottom: -10px; }
+.rb-run-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(44px, 5vw, 64px); object-fit: cover; object-position: 50% 24%; }
+
+/* desktop with room: pin, one step per ~80% of a window */
+@media (min-width: 900px) and (min-height: 560px) {
+  .rb-run { --pin: 1; height: calc(var(--n) * 80svh + 100svh); }
+  .rb-run-pin { position: sticky; top: 0; height: 100svh; display: grid; align-items: center; }
+  .rb-run-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding-block: 0; }
+  .rb-run-stage { aspect-ratio: auto; height: min(72svh, 600px); }
+}
+/* phones and short windows: every step open, each with its own figure */
+@media not ((min-width: 900px) and (min-height: 560px)) {
+  .rb-run-stage { display: none; }
+  .rb-run-list li { background: #ffffff; box-shadow: var(--rb-lift); }
+  .rb-run-list li .rb-run-k { color: var(--rb-ink); }
+  .rb-run-list button::before { opacity: 1; }
+  .rb-run-more { grid-template-rows: 1fr; }
+  html .v3 .rb-main .rb-run-more p { opacity: 1; translate: none; }
+  .rb-run-more > div { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: end; padding-right: 14px; }
+  .rb-run-inline { display: block; width: min(100%, calc(64px * var(--ar))); margin-bottom: 14px; }
+  .rb-run-list button { cursor: default; }
+}
+/* inside the pin the rise is not wanted: the pin itself carries the motion */
+html[data-calm] .v3 .rb-main > .rb-chg-run > .rb-run { translate: none; opacity: 1; }
+html .v3 .rb-main .rb-run-list li[data-on] .rb-run-more p { opacity: 1; translate: none; }
+@media (min-width: 900px) and (min-height: 560px) {
+  html .v3 .rb-main .rb-run-copy .rb-h2 { font-size: clamp(30px, 3.3vw, 50px); line-height: 1.02; }
+}
+.rb-run-ground { height: clamp(58px, 6.4vw, 84px); object-position: 50% 8%; }
+.rb-run-scene { inset: 0 0 clamp(46px, 5vw, 66px); }
+.rb-run-fig { width: min(58%, calc(clamp(220px, 30vw, 400px) * var(--ar))); }
+.rb-run-prop { width: min(26%, calc(clamp(96px, 12vw, 170px) * var(--ar))); }
+
+/* ---------- home sources as a ring around the headline (after Hirepath's problem section) ---------- */
+.rb-src-loop { display: none; }
+@media (min-width: 900px) {
+  html .v3 .rb-main .rb-conn-stage { display: grid; position: relative; grid-template-areas: "s"; min-height: clamp(680px, 70vw, 860px); }
+  html .v3 .rb-main .rb-conn-stage > * { grid-area: s; }
+  html .v3 .rb-main .rb-conn-copy { z-index: 2; align-self: start; justify-self: center; width: min(42%, 520px); margin-top: clamp(150px, 17vw, 220px); }
+  html .v3 .rb-main .rb-conn-copy .rb-h2 { font-size: clamp(32px, 3.6vw, 54px); }
+  html .v3 .rb-main .rb-src { --fh: clamp(96px, 10vw, 136px); position: relative; display: block; max-width: none; width: 100%; height: 100%; margin: 0; }
+  html .v3 .rb-main .rb-src::before { display: none; }
+  .rb-src-item { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: clamp(170px, 18vw, 230px); translate: -50% calc(var(--fh) * -0.62); grid-template-rows: var(--fh) auto auto; justify-items: center; text-align: center; }
+  html .v3 .rb-main .rb-src-text { margin-inline: auto; }
+  .rb-src-item:nth-child(1) { --x: 13; --y: 13; }
+  .rb-src-item:nth-child(2) { --x: 87; --y: 11; }
+  .rb-src-item:nth-child(3) { --x: 11; --y: 63; }
+  .rb-src-item:nth-child(4) { --x: 89; --y: 61; }
+  .rb-src-item:nth-child(5) { --x: 50; --y: 75; }
+  .rb-src-loop { display: block; position: relative; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .rb-src-loop path { fill: none; stroke: rgb(29 29 29 / 0.16); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1800ms cubic-bezier(0.65, 0, 0.35, 1) 200ms; }
+  html.u-on .rb-conn-stage:not(:has(.rb-src.in)) .rb-src-loop path { stroke-dashoffset: 1; transition: none; }
+  html .v3 .rb-main .rb-src-foot { z-index: 2; align-self: end; justify-self: center; margin: 0; }
+  html .v3 .rb-main .rb-src { z-index: 1; }
+  .rb-src-item:hover { z-index: 3; }
+}
+@media (min-width: 900px) {
+  html .v3 .rb-main .rb-conn-stage { min-height: clamp(560px, 58vw, 740px); }
+  html .v3 .rb-main .rb-conn-copy { margin-top: clamp(118px, 13vw, 180px); }
+  html .v3 .rb-main .rb-src { --fh: clamp(88px, 9vw, 124px); }
+  .rb-src-item:nth-child(1) { --y: 15; }
+  .rb-src-item:nth-child(2) { --y: 13; }
+  .rb-src-item:nth-child(3) { --y: 62; }
+  .rb-src-item:nth-child(4) { --y: 60; }
+  .rb-src-item:nth-child(5) { --y: 76; }
+  html .v3 .rb-main .rb-src-item :is(.rb-src-name, .rb-src-text) { position: relative; z-index: 1; padding-inline: 8px; background: var(--rb-ground); box-shadow: 0 0 0 6px var(--rb-ground); border-radius: 6px; }
+  html .v3 .rb-main .rb-src-name { margin-top: 12px; }
+}
+@media (min-width: 900px) {
+  html .v3 .rb-main .rb-conn-stage { min-height: clamp(540px, 54vw, 700px); }
+  html .v3 .rb-main .rb-conn-copy { align-self: center; margin-top: 0; translate: 0 -12%; }
+  html .v3 .rb-main .rb-src-foot { translate: 0 calc(100% + 10px); }
+}
+/* phones: the footer cast runs wider than the window on purpose; its band clips it */
+html .v3 .rb-foot-cast, html .v3 .rb-foot { overflow-x: clip; }

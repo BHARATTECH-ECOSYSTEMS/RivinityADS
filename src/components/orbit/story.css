@@ -1,0 +1,58 @@
+.orbit{--paper:#f5f4ef;--ink:#131516;--blue:#153fdd;background:var(--paper)}
+.o-hero{background:var(--cream)}
+.o-hero:after{content:'';position:absolute;inset:auto 0 0;height:7%;background:linear-gradient(transparent,#0d111b);pointer-events:none}
+.o-scroll{z-index:2}
+.orbit main h2,.orbit footer h2{font-weight:500;font-size:clamp(48px,6.2vw,120px);line-height:1.02}
+.orbit main small{display:block;font:500 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.orbit main h2{margin:28px 0}
+.o-chapter{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8vw;padding:10vw 8%;min-height:86svh}
+.o-chapter p,.o-delivery>p{max-width:40ch;opacity:.8;line-height:1.6}
+.o-chapter a{display:inline-flex;align-items:center;gap:16px;border-bottom:1px solid;padding-bottom:5px;margin-top:32px}
+.o-chapter a:hover svg{translate:3px -3px}
+.o-budget,.o-delivery{background:#0d111b;color:var(--paper)}
+.o-budget{background:linear-gradient(#0d111b,#101c38)}
+.o-ledger{padding:3vw 0;border-block:1px solid #ffffff40}
+.o-ledger label,.o-ledger>div:not(.o-tabs),.o-list div{display:flex;justify-content:space-between;align-items:center}
+.o-ledger label{font-size:1.25rem}.o-ledger input{width:100%;accent-color:#adcbff;margin-top:24px;cursor:ew-resize}
+.o-ledger>div:not(.o-tabs){font-size:14px;opacity:.7;margin-bottom:4vw}
+.orbit output{font-size:clamp(56px,7vw,140px);font-weight:400;letter-spacing:-.065em;display:block;line-height:1.25;font-variant-numeric:tabular-nums}
+.o-ledger p{font-size:15px;margin-top:18px}
+.o-slide{background:#101c38;color:#fff;gap:8vw;padding-inline:8%}
+.o-slide:nth-child(2){background:#182d51}.o-slide:nth-child(3){background:#26416a}
+.o-slide .o-btn{background:#fff;color:#101c38}.o-slide .o-btn:hover{background:#dce7ff}
+.o-index button:before{background:#ffffff55}.o-gallery[data-active] .o-index button:before{background:#ffffff55}
+.o-gallery[data-active="0"] .o-index button:first-child:before,.o-gallery[data-active="1"] .o-index button:nth-child(2):before,.o-gallery[data-active="2"] .o-index button:last-child:before{background:white}
+.o-demo{color:var(--ink);border-radius:8px;background:var(--paper);box-shadow:0 35px 80px #0002}
+.o-radar{clip-path:circle(45%);background:repeating-radial-gradient(circle,transparent 0 28px,#2246ad33 29px,transparent 30px),radial-gradient(#3351a8 1px,transparent 1.4px) center/9px 9px}
+.o-list{width:100%;text-align:left}.o-list div{padding:16px 0;border-bottom:1px solid #17171824}.o-list dt{opacity:.6}
+.o-paper div{background:var(--blue)}.o-paper[data-type="1"] div{background:#cddffe}
+.o-process{background:linear-gradient(#26416a,#0d111b);color:var(--paper);padding:9vw 8% 6vw}
+.o-path>svg:first-child{color:#719bf0}.o-step b{background:#192945;border:1px solid #82a6eb;font:400 18px monospace}
+.o-process>p,.o-step p{color:#d0dbed}
+.o-delivery{padding:10vw 8%;text-align:center}
+.o-delivery>p{margin:auto;max-width:52ch}
+.o-deck .o-card{background:linear-gradient(150deg,#233557,#101929);border:1px solid #ffffff2e;border-radius:6px;text-align:left;color:#fff;padding:2.4vw;box-shadow:0 20px 60px #0003}
+.o-deck .o-card>small{color:#9bbcff}
+.o-deck .o-card h3{margin:5vw 0 12px;font-weight:400}
+.o-deck .o-card p{margin:0;color:#b5c6db}
+.o-results{background:#0d111b;color:white}
+.o-results .o-demo{background:#192337;color:white}
+.o-results .o-bars i{background:#91baff;border-radius:2px}
+.o-results .o-bars small{margin-top:6px}
+.o-income{background:#e2e9f1}.o-income .o-ledger{border-color:#19233740}
+.o-income output{animation:o-arrive .5s}.o-income .o-tabs{justify-content:start;margin:24px 0}
+.o-faq{background:linear-gradient(#e2e9f1,var(--paper));padding:8vw}
+.o-close{border-radius:0;background:#101c38}
+@media(max-width:760px){
+.o-chapter{grid-template-columns:1fr;gap:48px;padding:86px 7%;min-height:auto}
+.orbit main h2,.orbit footer h2{font-size:clamp(40px,10vw,62px);margin:18px 0}
+.o-slide{gap:4svh;padding:4% 6% 10svh}
+.o-ledger{padding:32px 0}.o-ledger>div:not(.o-tabs){margin-bottom:40px}
+.o-process,.o-delivery,.o-faq{padding:72px 7%}
+.o-list div{padding:8px 0}.o-deck .o-card{padding:20px}
+.o-deck{gap:12px}.o-deck .o-card h3{margin-top:12px}
+.o-step b{margin-bottom:10px}
+}
+@media(max-height:700px) and (max-width:760px){
+.o-slide{gap:12px}.o-slide p{line-height:1.3}.orbit .o-slide h2{font-size:34px;margin:8px 0}.o-demo{padding:12px}.o-visual{height:155px}
+}

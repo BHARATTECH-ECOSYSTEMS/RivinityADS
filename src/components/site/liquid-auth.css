@@ -1,0 +1,387 @@
+/* Liquid sign in / create account card. The blue panel is an SVG path drawn by LiquidAuth.tsx;
+   everything here is the card, the spheres and the form around it. */
+.la-page {
+  --la-blue: #2868e8;
+  --la-blue-deep: #1d4fcf;
+  --la-ink: #12162a;
+  --la-muted: #5d6680;
+  --la-card: #f6f8fc;
+  --la-field: #e9eef6;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: clamp(16px, 4vw, 48px);
+  background:
+    radial-gradient(60% 50% at 18% 20%, rgba(40, 104, 232, 0.1), transparent 70%),
+    radial-gradient(50% 45% at 85% 85%, rgba(40, 104, 232, 0.08), transparent 70%),
+    #eef1f7;
+  font-family: var(--font-body);
+  color: var(--la-ink);
+}
+
+.la-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(920px, 100%);
+  min-height: min(570px, calc(100svh - 96px));
+  aspect-ratio: 16 / 10;
+  border-radius: 28px;
+  overflow: hidden;
+  background: var(--la-card);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 40px 80px -40px rgba(23, 46, 110, 0.45),
+    0 0 0 1px rgba(18, 22, 42, 0.05);
+}
+.la-liquid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+/* spheres: a lit blue ball with two faint meridians */
+.la-sphere {
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #8db3fb 0%, #4a80f0 28%, #2356d6 64%, #173c98 100%);
+  box-shadow:
+    inset -10px -14px 30px rgba(8, 30, 100, 0.35),
+    inset 6px 8px 20px rgba(255, 255, 255, 0.14),
+    0 30px 60px -24px rgba(16, 45, 130, 0.55);
+  pointer-events: none;
+}
+.la-sphere::before,
+.la-sphere::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.la-sphere::before {
+  inset: 0 30%;
+}
+.la-sphere::after {
+  inset: 42% 0 auto;
+  height: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.la-card[data-mode='login'] .la-sphere--main { width: 21%; left: 25%; top: 50%; }
+.la-card[data-mode='login'] .la-sphere--corner { width: 30%; left: -9%; bottom: -17%; }
+.la-card[data-mode='login'] .la-sphere--small { width: 7%; right: -1.6%; bottom: -2.8%; }
+.la-card[data-mode='signup'] .la-sphere--main { width: 21%; left: 58%; top: 46%; }
+.la-card[data-mode='signup'] .la-sphere--corner { width: 30%; right: -9%; bottom: -17%; }
+.la-card[data-mode='signup'] .la-sphere--small { width: 7%; left: -1.6%; bottom: -2.8%; }
+
+.la-panel,
+.la-form {
+  position: relative;
+  z-index: 2;
+}
+.la-card[data-mode='login'] .la-panel { grid-column: 1; grid-row: 1; }
+.la-card[data-mode='login'] .la-form { grid-column: 2; grid-row: 1; }
+.la-card[data-mode='signup'] .la-panel { grid-column: 2; grid-row: 1; padding-left: 15%; }
+.la-card[data-mode='signup'] .la-form { grid-column: 1; grid-row: 1; }
+
+.la-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 40px 12% 40px 52px;
+  color: #fff;
+}
+.la-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+}
+.la-panel__title {
+  margin: 16% 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.3vw, 40px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.la-panel__sub {
+  margin: 14px 0 0;
+  max-width: 30ch;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.la-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
+  padding: 36px 28px;
+}
+.la-form h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.la-form h1 + form {
+  margin-top: 22px;
+}
+.la-form__lead {
+  margin: 6px 0 22px;
+  font-size: 13px;
+  color: var(--la-muted);
+}
+.la-form form {
+  display: grid;
+  gap: 12px;
+}
+
+.la-field__box {
+  /* the site's global input rule paints var(--input); let the box colour show through */
+  --input: transparent;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 50px;
+  border-radius: 11px;
+  background: var(--la-field);
+  border: 1.5px solid transparent;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.la-field__box:focus-within {
+  border-color: var(--la-blue);
+  background: #eef3fc;
+  box-shadow: 0 0 0 4px rgba(40, 104, 232, 0.12);
+}
+.la-field[data-invalid] .la-field__box {
+  border-color: #c0322b;
+}
+.la-field__icon {
+  position: absolute;
+  left: 15px;
+  display: grid;
+  color: #4a5675;
+}
+.la-field__icon svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.la-field input {
+  width: 100%;
+  height: 100%;
+  padding: 18px 64px 4px 44px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--la-ink);
+  outline: none;
+}
+.la-field label {
+  position: absolute;
+  left: 44px;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 14px;
+  color: var(--la-muted);
+  pointer-events: none;
+  transition: top 160ms ease, font-size 160ms ease, translate 160ms ease;
+}
+.la-field input:focus + label,
+.la-field input:not(:placeholder-shown) + label {
+  top: 10px;
+  translate: 0 0;
+  font-size: 11px;
+}
+.la-show {
+  position: absolute;
+  right: 12px;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #2a4a8a;
+  cursor: pointer;
+}
+.la-field__error {
+  margin: 5px 2px 0;
+  font-size: 12px;
+  color: #c0322b;
+}
+
+.la-roles {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+}
+.la-roles legend {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--la-muted);
+}
+.la-roles__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.la-roles label {
+  position: relative;
+  cursor: pointer;
+}
+.la-roles input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.la-roles span {
+  display: block;
+  padding: 7px 14px;
+  border: 1.5px solid #d3dbe9;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--la-ink);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.la-roles label:hover span {
+  border-color: var(--la-blue);
+}
+.la-roles input:checked + span {
+  background: var(--la-blue);
+  border-color: var(--la-blue);
+  color: #fff;
+}
+.la-roles input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgba(40, 104, 232, 0.3);
+}
+
+.la-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.la-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--la-blue-deep);
+  text-decoration: none;
+}
+.la-link:hover {
+  text-decoration: underline;
+}
+.la-link:focus-visible,
+.la-show:focus-visible,
+.la-submit:focus-visible {
+  outline: 2px solid var(--la-blue);
+  outline-offset: 2px;
+}
+
+.la-submit {
+  height: 48px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #3672ee, #1f55d6);
+  box-shadow: 0 12px 24px -12px rgba(31, 85, 214, 0.7);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.la-submit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 28px -12px rgba(31, 85, 214, 0.75);
+}
+.la-submit:active {
+  transform: scale(0.98);
+}
+.la-submit:disabled {
+  cursor: progress;
+}
+.la-switch {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--la-muted);
+}
+.la-note {
+  margin: 0;
+  max-width: 60ch;
+  text-align: center;
+  font-size: 12px;
+  color: var(--la-muted);
+}
+
+/* while the card is flooded, the freshly rendered form waits hidden until its rows animate in */
+.la-card.is-swapping [data-in] {
+  opacity: 0;
+}
+
+/* phones: the panel becomes a band above the form (below it when creating an account) */
+@media (max-width: 760px) {
+  .la-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    aspect-ratio: auto;
+    min-height: 0;
+    border-radius: 22px;
+  }
+  .la-card[data-mode] .la-panel { grid-column: 1; padding: 24px 36% 0 22px; }
+  .la-card[data-mode='login'] .la-panel { grid-row: 1; min-height: 168px; }
+  .la-card[data-mode='login'] .la-form { grid-column: 1; grid-row: 2; }
+  .la-card[data-mode='signup'] .la-form { grid-column: 1; grid-row: 1; }
+  .la-card[data-mode='signup'] .la-panel { grid-row: 2; min-height: 168px; padding: 44px 36% 22px 22px; justify-content: flex-end; }
+  .la-panel__title { margin-top: 18px; font-size: 26px; }
+  .la-panel__sub { margin-top: 8px; font-size: 11px; }
+  .la-card[data-mode='signup'] .la-panel__title { margin-top: 0; }
+  .la-card[data-mode='signup'] .la-brand { order: 3; margin-top: 12px; }
+  .la-form { max-width: none; padding: 22px 22px 28px; }
+  .la-form h1 { font-size: 26px; }
+  .la-sphere--corner { display: none; }
+  .la-card[data-mode] .la-sphere--main { width: 26%; left: auto; right: 7%; }
+  .la-card[data-mode='login'] .la-sphere--main { top: 4%; }
+  .la-card[data-mode='signup'] .la-sphere--main { top: auto; bottom: 4%; }
+  .la-card[data-mode] .la-sphere--small { width: 12%; }
+  .la-card[data-mode='login'] .la-sphere--small { right: -3%; left: auto; bottom: -3%; }
+  .la-card[data-mode='signup'] .la-sphere--small { left: -3%; right: auto; top: -3%; bottom: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-field__box,
+  .la-field label,
+  .la-submit,
+  .la-roles span {
+    transition: none;
+  }
+}

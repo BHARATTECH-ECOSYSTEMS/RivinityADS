@@ -1,0 +1,126 @@
+/* Shared pieces of the Advertisers page sections. Each section keeps its own
+   rules in adv-a.css or adv-b.css; only what two or more sections use lives here. */
+
+.adv {
+  /* Four group colours. Green and coral are already in the site; lilac and olive
+     are the deep ends of the lilac and lime card tints, dark enough to read as text. */
+  --adv-green: #0d4a3d;
+  --adv-green-soft: #dfeae5;
+  --adv-lilac: #6a5fc1;
+  --adv-lilac-soft: #ecebf7;
+  --adv-coral: #c4573f;
+  --adv-coral-soft: #f6e4de;
+  --adv-olive: #5f6d10;
+  --adv-olive-soft: #eef3d6;
+  --adv-card: #fff;
+  --adv-radius: 28px;
+  --adv-radius-s: 16px;
+  --adv-shadow: 0 1px 2px rgba(14, 15, 13, 0.04), 0 18px 44px -22px rgba(14, 15, 13, 0.22);
+}
+
+/* One attribute picks a group colour for anything inside it. */
+.adv [data-tone='green'] { --tone: var(--adv-green); --tone-soft: var(--adv-green-soft); }
+.adv [data-tone='lilac'] { --tone: var(--adv-lilac); --tone-soft: var(--adv-lilac-soft); }
+.adv [data-tone='coral'] { --tone: var(--adv-coral); --tone-soft: var(--adv-coral-soft); }
+.adv [data-tone='olive'] { --tone: var(--adv-olive); --tone-soft: var(--adv-olive-soft); }
+
+.adv-sec {
+  position: relative;
+  padding-block: var(--space-xl);
+}
+.adv-wrap {
+  width: min(var(--max), 100% - 2 * var(--pad));
+  margin-inline: auto;
+}
+
+/* Section opener: small label with a dot, heading left, paragraph right. */
+.adv-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.adv-eyebrow::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink) radial-gradient(circle, var(--lime) 0 3px, transparent 3.5px);
+}
+.adv-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 16px clamp(24px, 4vw, 64px);
+  align-items: end;
+}
+.adv-head .adv-eyebrow {
+  grid-column: 1 / -1;
+}
+.adv-lede {
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 46ch;
+}
+
+.adv-card {
+  background: var(--adv-card);
+  border-radius: var(--adv-radius);
+  box-shadow: var(--adv-shadow);
+}
+.adv-glass {
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: var(--adv-radius);
+  box-shadow: var(--adv-shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(14px);
+}
+
+.adv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--adv-card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.adv-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone, var(--ink));
+}
+
+.adv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.adv-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.adv-status--ok { background: var(--adv-green-soft); color: var(--adv-green); }
+.adv-status--warn { background: var(--adv-coral-soft); color: var(--adv-coral); }
+
+@media (max-width: 900px) {
+  .adv-head {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,3013 @@
+/* Finish pass (FINISH-PLAN.md). Shared reveal kinds, hand-offs and small fixes that every page uses.
+   Transform and opacity only. Hidden states apply only once Curtain has armed the observer (html.u-on),
+   so content is visible without script. */
+
+/* ---------- every section's heading rises as its panel enters (Curtain marks the section .in) ---------- */
+.rb-main > section :is(.rb-head, .rb-intro, .rb-faq-grid > div:first-child, .rb-sec .rb-h2:not([data-u] *)) {
+  transition:
+    opacity 600ms ease,
+    transform 800ms var(--rb-ease);
+}
+html.u-on .rb-main > section:not(.in) :is(.rb-head, .rb-intro, .rb-faq-grid > div:first-child, .rb-sec .rb-h2:not([data-u] *)) {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+/* ---------- rows: list items rise one after another ---------- */
+[data-u="rows"] > * {
+  transition:
+    opacity 520ms ease,
+    transform 700ms var(--rb-ease);
+  transition-delay: calc(var(--k, 0) * 55ms + 120ms);
+}
+html.u-on [data-u="rows"]:not(.in) > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+/* slide: rows come in from alternating sides */
+[data-u="slide"] > * {
+  transition:
+    opacity 520ms ease,
+    transform 760ms var(--rb-ease);
+  transition-delay: calc(var(--k, 0) * 60ms + 100ms);
+}
+html.u-on [data-u="slide"]:not(.in) > *:nth-child(odd) {
+  opacity: 0;
+  transform: translateX(-36px);
+}
+html.u-on [data-u="slide"]:not(.in) > *:nth-child(even) {
+  opacity: 0;
+  transform: translateX(36px);
+}
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(2) { --k: 1; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(3) { --k: 2; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(4) { --k: 3; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(5) { --k: 4; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(6) { --k: 5; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(7) { --k: 6; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(8) { --k: 7; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(9) { --k: 8; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(10) { --k: 9; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(11) { --k: 10; }
+:is([data-u="rows"], [data-u="slide"], [data-u="chat"]) > :nth-child(n + 12) { --k: 11; }
+
+/* ---------- chat: the FAQ's questions arrive as sent messages, from the right ---------- */
+[data-u="chat"] > details > summary {
+  transition:
+    opacity 420ms ease,
+    transform 520ms var(--rb-spring),
+    background-color 160ms ease;
+  transition-delay: calc(var(--k, 0) * 90ms + 150ms), calc(var(--k, 0) * 90ms + 150ms), 0ms;
+}
+html.u-on [data-u="chat"]:not(.in) > details > summary {
+  opacity: 0;
+  transform: translateX(28px) scale(0.94);
+}
+html.u-on [data-u="chat"]:not(.in) > details > p {
+  visibility: hidden;
+}
+/* the reply is typed: three dots first, then the bubble */
+.rb-faq details {
+  position: relative;
+}
+.rb-faq details[open] > p {
+  animation: rb-bubble 420ms var(--rb-spring) both 420ms;
+}
+.rb-faq details[open]::after {
+  content: "\2022\2022\2022";
+  position: absolute;
+  left: 52px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 34px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--rb-white);
+  color: #9a9a9a;
+  font: 700 15px/1 var(--text);
+  letter-spacing: 3px;
+  opacity: 0;
+  pointer-events: none;
+  animation: rb-typing 520ms ease both;
+}
+@keyframes rb-typing {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  20%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- count: figures roll up once (Curtain sets the text) ---------- */
+[data-count] {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-faq details[open] > p {
+    animation: none;
+  }
+  .rb-faq details[open]::after {
+    display: none;
+  }
+}
+
+/* ---------- RowList: the name column holds whole names (it was a 72px code column, the codes are gone) ---------- */
+.v3 .rb-row {
+  grid-template-columns: minmax(14ch, 1.1fr) minmax(0, 1.5fr) auto 20px;
+  position: relative;
+  isolation: isolate;
+  padding-inline: 16px;
+  margin-inline: -16px;
+  border-radius: 16px;
+  transition: color 220ms ease;
+}
+.v3 .rb-ip-fn a {
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  position: relative;
+  isolation: isolate;
+  padding-inline: 12px;
+  margin-inline: -12px;
+  border-radius: 12px;
+  transition: color 220ms ease;
+}
+/* hover: an ink panel slides in from the left behind the row and the row reads in white */
+:is(.rb-row, .rb-ip-fn a)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--rb-ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 420ms var(--rb-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.rb-row, .rb-ip-fn a):hover {
+    color: #fff;
+  }
+  :is(.rb-row, .rb-ip-fn a):hover::before {
+    transform: none;
+  }
+  .rb-row:hover :is(.rb-row-out, .rb-status) {
+    color: rgb(255 255 255 / 0.78);
+  }
+  .rb-ip-fn a:hover .rb-status {
+    color: rgb(255 255 255 / 0.78);
+  }
+  .rb-row:hover strong,
+  .rb-ip-fn a:hover span:nth-child(1) {
+    text-decoration: none;
+  }
+  :is(.rb-row, .rb-ip-fn a):hover svg {
+    transform: translate(4px, -4px);
+  }
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-row {
+    grid-template-columns: minmax(0, 1fr) 20px;
+  }
+  .v3 .rb-row-out,
+  .v3 .rb-row .rb-status {
+    grid-column: 1;
+  }
+  .v3 .rb-row svg {
+    grid-column: 2;
+  }
+}
+
+/* ---------- The felt cast, recomposed per idea (components/rb/Felt.tsx) ---------- */
+.rb-felt {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  container-type: inline-size;
+}
+.rb-felt-floor {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 3%;
+  height: 9%;
+  border-radius: 50%;
+  background: rgb(29 29 29 / 0.07);
+  filter: blur(6px);
+}
+.rb-felt-pc {
+  position: absolute;
+  display: block;
+  container-type: inline-size;
+  rotate: var(--r);
+  transform-origin: 50% 100%;
+  transition:
+    transform 700ms var(--rb-spring),
+    opacity 300ms ease;
+  transition-delay: var(--d, 0ms);
+}
+/* each piece: pc (drop, scroll travel, its resting angle) > body (breath, the lean toward the pointer) >
+   face (its image, eyes and name; the scroll turns and swings) */
+.rb-felt-body,
+.rb-felt-face {
+  position: relative;
+  display: block;
+}
+.rb-felt-body,
+.rb-char-body {
+  rotate: calc(var(--lx, 0) * (3deg + var(--i, 0) * 1.2deg));
+  transition: rotate 900ms var(--rb-spring);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+.rb-felt-body {
+  transform-origin: 50% calc(100% - var(--pad, 4%));
+}
+/* the hero's cast: the lean is the character's own, the hover lift still rides on top */
+.rb-char-body {
+  rotate: calc(var(--lx, 0) * 4deg);
+  transition:
+    transform 420ms var(--rb-spring),
+    rotate 900ms var(--rb-spring);
+}
+.rb-felt-face img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.rb-felt-pc[data-f] .rb-felt-face {
+  transform: scaleX(-1);
+}
+/* contact shadow: a soft dark ellipse where the felt meets what it stands on, so nothing reads as hovering */
+.rb-felt-pc::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 12%;
+  right: 12%;
+  bottom: calc(var(--pad, 4%) * 0.92 - 5cqi);
+  height: 10cqi;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(29 29 29 / 0.34), rgb(29 29 29 / 0.12) 62%, rgb(29 29 29 / 0));
+  pointer-events: none;
+}
+/* a lone character (footer crowd and pair, the about cast) */
+.rb-mini {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.rb-mini-body {
+  position: relative;
+  display: block;
+  transform-origin: 50% calc(100% - var(--pad, 4%));
+  rotate: calc(var(--lx, 0) * 5deg);
+  transition: rotate 900ms var(--rb-spring);
+}
+.rb-mini-body img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.rb-mini::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 12%;
+  right: 12%;
+  bottom: calc(var(--pad, 4%) * 0.92 - 5cqi);
+  height: 10cqi;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(29 29 29 / 0.34), rgb(29 29 29 / 0.12) 62%, rgb(29 29 29 / 0));
+  pointer-events: none;
+}
+/* the eyes: a felt lid drops over each bead and lifts again */
+.rb-eye {
+  position: absolute;
+  pointer-events: none;
+}
+/* the lid reaches past the bead's dark rim so a closed eye leaves no ring */
+.rb-eye::before {
+  content: "";
+  position: absolute;
+  inset: -24% -20%;
+  border-radius: 50%;
+  background: var(--lid);
+  box-shadow: inset 0 -1px 0 rgb(29 29 29 / 0.28);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+}
+@keyframes rb-breathe {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  45% {
+    scale: 0.988 1.022;
+  }
+}
+@keyframes rb-blink {
+  0%,
+  93% {
+    transform: scaleY(0);
+  }
+  95.2% {
+    transform: scaleY(1);
+  }
+  97.6%,
+  100% {
+    transform: scaleY(0);
+  }
+}
+@keyframes rb-wink {
+  0%,
+  100% {
+    transform: scaleY(0);
+  }
+  35%,
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* only while the composition is on screen (Feel.tsx sets data-live) */
+  .rb-felt[data-live] .rb-felt-body,
+  .rb-char[data-live] .rb-char-body,
+  .rb-mini[data-live] .rb-mini-body {
+    animation: rb-breathe var(--bt, 4s) ease-in-out var(--bd, 0s) infinite;
+  }
+  .rb-felt[data-live] .rb-eye::before,
+  .rb-char[data-live] .rb-eye::before,
+  .rb-mini[data-live] .rb-eye::before {
+    animation: rb-blink var(--bk, 5s) linear var(--bd, 0s) infinite;
+  }
+  /* the pointer arrives: every piece blinks once at it */
+  :is(.rb-felt, .rb-char, .rb-mini)[data-wink] .rb-eye::before {
+    animation: rb-wink 240ms ease-out calc(var(--i, 0) * 40ms) 1 both;
+  }
+}
+
+/* the name, written on the tag's face below its eyes */
+.rb-felt-name {
+  position: absolute;
+  left: 12%;
+  right: 8%;
+  top: 57%;
+  color: #fff;
+  /* sized from the tag's own width and the longest word, so a name always fits on the face */
+  font: 700 clamp(8px, calc(100cqi / (var(--n, 6) * 0.62 + 1.4)), 13px) / 1.02 var(--display);
+  text-align: center;
+}
+/* drop: each piece falls in and settles with a small bounce */
+html.u-on [data-u="drop"]:not(.in) .rb-felt-pc {
+  opacity: 0;
+  transform: translateY(-46%) rotate(-8deg);
+  transition: none;
+}
+/* hover: the pieces lean in turn, the tag swings */
+@media (hover: hover) and (pointer: fine) {
+  .rb-felt:hover .rb-felt-pc {
+    transform: translateY(-4%) rotate(-3deg);
+    transition-delay: calc(var(--d, 0ms) * 0.2);
+  }
+  .rb-felt:hover .rb-felt-pc[data-p="tag"] {
+    transform: rotate(9deg);
+  }
+}
+
+/* a tag too small to carry a readable name carries none */
+@container (max-width: 58px) {
+  .rb-felt-name {
+    display: none;
+  }
+}
+
+/* ---------- Home 3: felt tags on a cord ---------- */
+.v3 .rb-conn-stage {
+  display: block;
+  min-height: 0;
+}
+.rb-cord {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: clamp(52px, 6vw, 80px) auto 0;
+  padding: 0 clamp(8px, 3vw, 48px);
+  max-width: 1120px;
+  list-style: none;
+}
+/* the cord: a stitched thread across the panel */
+.rb-cord::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-top: 2px dashed rgb(29 29 29 / 0.32);
+}
+.rb-hang {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: clamp(104px, 14vw, 180px);
+  padding-top: var(--len);
+}
+/* the thread from the cord to the tag's hole */
+.rb-hang::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: calc(var(--len) + 10px);
+  border-left: 1.5px solid rgb(29 29 29 / 0.45);
+}
+.rb-hang-tag {
+  position: relative;
+  display: block;
+  width: 100%;
+  rotate: var(--r);
+  transform-origin: 50% 4%;
+  outline: none;
+  container-type: inline-size;
+  transition: transform 900ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 110ms + 120ms);
+  cursor: default;
+}
+.rb-hang-tag img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: hue-rotate(var(--h));
+  user-select: none;
+}
+.rb-hang-tag b {
+  position: absolute;
+  left: 12%;
+  right: 10%;
+  top: 60%;
+  color: #fff;
+  font: 700 clamp(9px, 10.5cqi, 17px) / 1.1 var(--display);
+  text-align: center;
+}
+html.u-on [data-u="swing"]:not(.in) .rb-hang-tag {
+  transform: rotate(-28deg) translateY(-8px);
+  transition: none;
+}
+.rb-hang-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 3;
+  width: 220px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rb-ink);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translate(-50%, -6px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 260ms var(--rb-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rb-hang:hover .rb-hang-tag,
+  .rb-hang-tag:focus-visible {
+    transform: rotate(calc(var(--r) * -2.2));
+    transition-delay: 0ms;
+  }
+  .rb-hang:hover .rb-hang-tip,
+  .rb-hang-tag:focus-visible + .rb-hang-tip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@media (max-width: 699.98px) {
+  .rb-cord {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 28px 18px;
+  }
+  .rb-cord::before {
+    display: none;
+  }
+  .rb-hang {
+    width: calc((100% - 36px) / 3);
+    padding-top: 22px;
+  }
+  .rb-hang::before {
+    height: 30px;
+  }
+  .rb-hang-tip {
+    display: none;
+  }
+}
+
+/* ---------- Home 6: the changes are slips, not cards: a coloured stitch on top, the words on the panel ---------- */
+.v3 .rb-chg-cards li {
+  padding: 18px 4px 0;
+  border-radius: 0;
+  background: none;
+  border-top: 3px dashed var(--c, var(--rb-red));
+}
+.v3 .rb-chg-cards p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rb-text);
+}
+
+/* ---------- Home 7: three stops on a stitched track ---------- */
+.v3 .rb-stg-list {
+  position: relative;
+  gap: clamp(20px, 3vw, 48px);
+  padding-top: 8px;
+}
+.v3 .rb-stg-list::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* where the three pieces' feet are */
+  top: 88px;
+  border-top: 2px dashed rgb(29 29 29 / 0.3);
+}
+.v3 .rb-stg-list li {
+  position: relative;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  gap: 10px;
+}
+.rb-stg-pc {
+  display: block;
+  width: fit-content;
+  margin-bottom: 18px;
+  transition:
+    opacity 400ms ease,
+    transform 1000ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 160ms + 100ms);
+}
+[data-u="track"] li > :not(.rb-stg-pc) {
+  transition:
+    opacity 500ms ease,
+    transform 700ms var(--rb-ease);
+  transition-delay: calc(var(--i) * 160ms + 380ms);
+}
+html.u-on [data-u="track"]:not(.in) .rb-stg-pc {
+  opacity: 0;
+  transform: translateX(-60%) rotate(-14deg);
+}
+html.u-on [data-u="track"]:not(.in) li > :not(.rb-stg-pc) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-stg-list li:hover .rb-stg-pc {
+    transform: translateY(-8px) rotate(-4deg);
+    transition-delay: 0ms;
+  }
+}
+.rb-stg-pc .rb-mini-body img {
+  width: auto;
+  height: 92px;
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-stg-list::before {
+    display: none;
+  }
+  .rb-stg-pc {
+    margin-bottom: 4px;
+  }
+  .rb-stg-pc .rb-mini-body img {
+    height: 64px;
+  }
+}
+
+/* ---------- /systems-security 2: the six methods carry their felt objects larger ---------- */
+.v3 .rb-sm-list li {
+  grid-template-columns: clamp(150px, 17vw, 210px) 1fr;
+  padding: 20px 0;
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-sm-list li {
+    grid-template-columns: 124px 1fr;
+  }
+}
+
+/* ---------- /applications 3: twelve large rows in two columns, no cards ---------- */
+.v3 .rb-at-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 clamp(32px, 5vw, 72px);
+  overflow: visible;
+  padding: 0 !important;
+  margin-top: clamp(32px, 4vw, 56px);
+}
+.v3 .rb-at-list li {
+  scroll-snap-align: none;
+}
+.v3 .rb-tag-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: none;
+  gap: 6px;
+  width: auto;
+  min-height: 0;
+  padding: 22px 0 22px 0;
+  border-radius: 0;
+  background: none;
+  transform: none;
+  transition: padding 0ms;
+}
+.v3 .rb-tag-card strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font: 700 clamp(20px, 2.1vw, 26px) / 1.15 var(--display);
+  transition: transform 420ms var(--rb-ease);
+}
+.v3 .rb-tag-launch {
+  font-family: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--rb-red);
+}
+.v3 .rb-tag-out {
+  max-width: 46ch;
+  font-size: 15px;
+  color: var(--rb-text);
+  transition: transform 420ms var(--rb-ease);
+}
+.v3 .rb-tag-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 4px;
+  transition: transform 420ms var(--rb-ease);
+}
+.rb-tag-pc {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 44px;
+  height: auto;
+  opacity: 0;
+  transform: translate(-30px, -50%) rotate(-20deg);
+  transition:
+    opacity 220ms ease,
+    transform 520ms var(--rb-spring);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-tag-card:hover :is(strong, .rb-tag-out, .rb-tag-foot),
+  .v3 .rb-tag-card:focus-visible :is(strong, .rb-tag-out, .rb-tag-foot) {
+    transform: translateX(60px);
+  }
+  .v3 .rb-tag-card:hover .rb-tag-out {
+    color: var(--rb-ink);
+  }
+  .rb-tag-card:hover .rb-tag-pc,
+  .rb-tag-card:focus-visible .rb-tag-pc {
+    opacity: 1;
+    transform: translate(0, -50%) rotate(-6deg);
+  }
+}
+@media (max-width: 759.98px) {
+  .v3 .rb-at-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- /how-it-works 2: each stage's three columns sit on the panel under a stitch, no boxes ---------- */
+.v3 .rb-hs-cols {
+  gap: clamp(20px, 3vw, 40px);
+}
+.v3 .rb-hs-cols > div {
+  padding: 16px 0 0;
+  border-radius: 0;
+  background: none !important;
+  border-top: 2px dashed rgb(29 29 29 / 0.28);
+}
+.v3 .rb-hs-exit {
+  border-top: 3px dashed var(--rb-red) !important;
+}
+.v3 .rb-hs-exit dt {
+  color: var(--rb-red);
+}
+.v3 .rb-hs-exit dd {
+  color: var(--rb-ink);
+  font-weight: 600;
+}
+
+/* ---------- /about 1: the four facts as big numerals on the panel ---------- */
+.v3 .rb-ah-glance {
+  gap: clamp(28px, 4vw, 48px) clamp(24px, 3vw, 40px);
+}
+.v3 .rb-ah-glance a {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.v3 .rb-ah-glance a > svg {
+  display: none;
+}
+.v3 .rb-ah-n {
+  font-size: clamp(64px, 7.4vw, 112px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-ah-glance a:hover .rb-ah-l {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+/* ---------- /contact: what happens next as knots on one stitched cord ---------- */
+.v3 .rb-cn-rail {
+  gap: clamp(24px, 3vw, 36px);
+}
+.v3 .rb-cn-rail::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 10px;
+  border-left: 2px dashed rgb(29 29 29 / 0.3);
+}
+.v3 .rb-cn-rail li {
+  position: relative;
+  margin-left: 40px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.v3 .rb-cn-rail li::before {
+  content: "";
+  position: absolute;
+  left: -36px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rb-red);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.14);
+}
+.v3 .rb-cn-t {
+  font-size: clamp(19px, 1.9vw, 23px);
+}
+
+/* ---------- S10: legal pages on one panel ---------- */
+.v3 .rb-lg {
+  padding: 0;
+}
+.rb-lg-panel {
+  padding-top: clamp(124px, 15vh, 170px);
+  padding-bottom: clamp(64px, 8vw, 112px);
+}
+
+/* ---------- S10: the catalogue body on a panel, rows on the paper ---------- */
+.v3 .rb-main > .rb-cx {
+  --surface-1: var(--rb-paper);
+  --surface-2: #f1f1ef;
+  background: var(--rb-paper);
+  padding-top: clamp(40px, 5vw, 64px);
+}
+.v3 .rb-main > .rb-cx > * {
+  width: min(var(--rb-max), 100% - var(--rb-gut) * 2);
+  margin-inline: auto;
+}
+
+/* ---------- S11 tell sweep ---------- */
+.v3 .rb-cx .cat-code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--rb-ink);
+}
+.v3 .audit-head-title {
+  letter-spacing: 0;
+}
+
+/* ---------- Industry pages: where Decignal stops, two sides of one stitched seam, no boxes ---------- */
+.v3 .rb-ip-half {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.v3 .rb-ip-half:last-child {
+  text-align: left;
+}
+.v3 .rb-ip-bound-grid {
+  align-items: stretch;
+}
+.v3 .rb-ip-bound-grid > .rb-ip-half {
+  align-self: center;
+}
+.v3 .rb-ip-bound-art {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.v3 .rb-ip-bound-art::before {
+  content: "";
+  position: absolute;
+  top: -24px;
+  bottom: -24px;
+  left: 50%;
+  border-left: 3px dashed var(--rb-red);
+}
+.v3 .rb-ip-bound-art > * {
+  position: relative;
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-ip-bound-art::before {
+    display: none;
+  }
+}
+
+/* ---------- close panel without the beam: the cone and a tag stand at the right of the headline ---------- */
+.rb-foot-close {
+  position: relative;
+}
+.rb-foot-pair {
+  position: absolute;
+  right: clamp(16px, 3vw, 64px);
+  top: clamp(32px, 4vw, 64px);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.rb-foot-pair .rb-mini {
+  display: block;
+  height: auto;
+  transition:
+    opacity 300ms ease,
+    translate 900ms var(--rb-spring),
+    rotate 900ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 120ms + 150ms);
+}
+.rb-foot-pair .rb-mini:first-child {
+  width: clamp(58px, 7vw, 120px);
+  rotate: -5deg;
+  transform-origin: 70% 100%;
+}
+.rb-foot-pair .rb-mini:last-child {
+  width: clamp(80px, 9.6vw, 164px);
+}
+html.u-on .rb-foot-pair:not(.in) .rb-mini {
+  opacity: 0;
+  translate: 0 -70px;
+  rotate: 12deg;
+}
+@media (max-width: 899.98px) {
+  .rb-foot-pair {
+    position: static;
+    justify-content: flex-end;
+    margin: 24px var(--rb-gut) -8px 0;
+  }
+  .rb-foot-pair .rb-mini:first-child {
+    width: 64px;
+  }
+  .rb-foot-pair .rb-mini:last-child {
+    width: 88px;
+  }
+}
+
+/* ---------- Record pages ---------- */
+/* today: the records it arrives as, a felt stack under the statement */
+.rb-rec-papers {
+  width: clamp(240px, 32vw, 400px);
+  margin-top: clamp(24px, 3vw, 40px);
+}
+/* how the work moves: every step on one stitched line at desktop */
+@media (min-width: 900px) {
+  .v3 .rb-rec-steps {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 40px 22px;
+  }
+  .v3 .rb-rec-steps li::before {
+    right: -22px;
+    height: 0;
+    background: none;
+    border-top: 2px dashed rgb(29 29 29 / 0.28);
+  }
+  .v3 .rb-rec-steps li:last-child::before {
+    right: 0;
+  }
+}
+
+/* ---------- /industries 2: the switcher names sit on one column, the chosen one stitched ---------- */
+.v3 .rb-sw-tabs button {
+  position: relative;
+  grid-template-columns: 1fr;
+  padding: 16px 0 16px 22px;
+  font-size: clamp(18px, 1.7vw, 22px);
+  line-height: 1.2;
+  text-align: left;
+}
+.v3 .rb-sw-tabs button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  border-left: 3px dashed var(--rb-red);
+  opacity: 0;
+  transform: scaleY(0.3);
+  transition:
+    opacity 200ms ease,
+    transform 360ms var(--rb-ease);
+}
+.v3 .rb-sw-tabs button[aria-selected="true"]::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- /industries 3: six more as large names, no striped rows ---------- */
+.v3 .rb-im-tr,
+.v3 .rb-im-table > .rb-im-tr:nth-child(even) {
+  padding: 22px 0;
+  border-radius: 0;
+  background: none;
+}
+.v3 .rb-im-th {
+  padding: 0 0 4px;
+}
+.v3 .rb-im-name {
+  font-size: clamp(22px, 2.3vw, 30px);
+  font-weight: 700;
+  line-height: 1.12;
+}
+.v3 .rb-im-tr:not(.rb-im-th) > span:not(:first-child) {
+  transition: transform 420ms var(--rb-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-im-tr:not(.rb-im-th):hover .rb-im-name {
+    color: var(--rb-red);
+  }
+}
+/* industry pages: the records ledger reads as rows on the panel */
+.v3 .rb-ledger-tr:nth-child(odd):not(.rb-ledger-th) {
+  background: none;
+}
+
+/* ---------- Industry pages: each team wears a felt name tag ---------- */
+.v3 .rb-ip-segs li {
+  grid-template-columns: clamp(56px, 6vw, 76px) 1fr;
+  gap: 4px 20px;
+  align-items: start;
+}
+.rb-ip-seg-tag {
+  grid-row: 1 / span 2;
+  width: 100%;
+  height: auto;
+  rotate: var(--r);
+  filter: hue-rotate(var(--h));
+  transform-origin: 50% 6%;
+  transition: transform 700ms var(--rb-spring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-ip-segs li:hover .rb-ip-seg-tag {
+    transform: rotate(calc(var(--r) * -1.8));
+  }
+}
+
+/* ---------- FAQ chats sit straight on the panel, no grey window around them ---------- */
+.v3 .rb-faq {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+/* ---------- /how-it-works: the worked examples read as rows, no striped cells ---------- */
+.v3 .rb-hc-tr:nth-child(even):not(.rb-hc-th),
+.v3 .rb-fc-tr:nth-child(even):not(.rb-fc-th) {
+  background: none;
+}
+.v3 :is(.rb-hc-tr, .rb-fc-tr) {
+  padding-inline: 0;
+}
+
+/* ---------- /how-it-works ready checks: a stitched ring, the tick sews itself in ---------- */
+.v3 .rb-hr-box {
+  box-shadow: none;
+  border: 1.5px dashed rgb(29 29 29 / 0.45);
+  color: #fff;
+}
+.v3 .rb-hr-list button[data-on] .rb-hr-box {
+  border-color: transparent;
+  background: var(--rb-red);
+}
+.v3 .rb-hr-box svg path,
+.v3 .rb-hr-box svg polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 360ms var(--rb-ease) 80ms;
+}
+.v3 .rb-hr-list button[data-on] .rb-hr-box svg path,
+.v3 .rb-hr-list button[data-on] .rb-hr-box svg polyline {
+  stroke-dashoffset: 0;
+}
+.v3 .rb-hr-cells i[data-on] {
+  background: var(--rb-red);
+}
+
+/* ---------- /about hero: the cast stands under the headline ---------- */
+.rb-ah-cast {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(4px, 0.8vw, 10px);
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.rb-ah-cast .rb-mini {
+  width: clamp(44px, 5.4vw, 72px);
+  height: auto;
+  transition:
+    opacity 300ms ease,
+    translate 900ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 90ms + 300ms);
+}
+html.u-on .rb-ah-cast:not(.in) .rb-mini {
+  opacity: 0;
+  translate: 0 -48px;
+}
+
+/* ---------- /about rules and the /foundation statement fill as they cross the screen ---------- */
+.v3 .rb-ab-t {
+  font-size: clamp(24px, 3vw, 40px);
+  line-height: 1.12;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v3 .rb-ab-list > li {
+      animation: rb-ink linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+    .rb-fp-w {
+      animation: rb-sharp linear both;
+      animation-timeline: view();
+      animation-range: entry calc(30% + var(--i) * 0.9%) cover calc(36% + var(--i) * 0.9%);
+    }
+  }
+}
+@keyframes rb-ink {
+  from {
+    opacity: 0.18;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rb-sharp {
+  from {
+    opacity: 0.12;
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* ---------- /foundation components: names lead, no dots ---------- */
+.v3 .rb-fc-name i {
+  display: none;
+}
+.v3 .rb-fc-name {
+  font-size: clamp(18px, 1.8vw, 22px);
+}
+
+/* ---------- /systems-security controls: a checklist on the panel, stitched ticks, no ink sheet ---------- */
+.v3 .rb-sc-sheet {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  gap: 0 clamp(24px, 3vw, 48px);
+}
+.v3 .rb-sc-sheet li {
+  padding: 22px 0;
+}
+.v3 .rb-sc-k {
+  color: var(--rb-ink);
+}
+.v3 .rb-sc-t {
+  color: var(--rb-text);
+}
+.v3 .rb-sc-tick {
+  background: none;
+  border: 1.5px dashed var(--rb-red);
+  color: var(--rb-red);
+}
+/* not published: the record vault, sealed, between the statement and the two sides */
+.rb-sb-seal {
+  width: clamp(200px, 22vw, 280px);
+  margin: clamp(20px, 3vw, 36px) auto 0;
+}
+/* contact: the first call's felt pieces under the head */
+.rb-ce-art {
+  width: clamp(200px, 24vw, 300px);
+  margin-top: clamp(20px, 3vw, 40px);
+}
+@media (max-width: 899.98px) {
+  .rb-ce-art {
+    display: none;
+  }
+}
+
+/* contact: the title's second line in full ink */
+.v3 .rb-ct h1.ct-title > span:last-child {
+  color: var(--rb-ink);
+}
+
+/* home desk: the app's actions are controls, not pills */
+.v3 .rb-desk-act {
+  border-radius: 10px;
+}
+
+/* catalogue: the sticky group heads paint in the panel's paper, not a white box */
+.v3 .rb-main > .rb-cx .cat-group,
+.v3 .rb-main > .rb-cx .cat-group::after {
+  background: var(--rb-paper);
+}
+
+/* ---------- /systems-security 2: one route diagram, records to read-only gateway to Decignal on one seam ---------- */
+.v3 .rb-sm-route {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(16px, 6vw, 96px);
+  margin: clamp(8px, 2vw, 24px) auto clamp(24px, 4vw, 48px);
+  max-width: 980px;
+}
+/* the seam runs through the nodes' feet; it draws left to right, then the nodes drop on in turn */
+.v3 .rb-sm-seam {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 9%;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--rb-red) 0 12px, transparent 12px 20px);
+  transform-origin: 0 50%;
+  transition: transform 900ms var(--rb-ease);
+}
+html.u-on .v3 .rb-sm-route:not(.in) .rb-sm-seam {
+  transform: scaleX(0);
+}
+.v3 .rb-sm-list {
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: clamp(24px, 4vw, 56px);
+}
+.v3 .rb-sm-list li {
+  display: block;
+  padding: 20px 0;
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-sm-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .v3 .rb-sm-list li {
+    display: block;
+  }
+}
+@media (max-width: 599.98px) {
+  .v3 .rb-sm-list {
+    grid-template-columns: 1fr;
+  }
+  .v3 .rb-sm-list li {
+    padding: 14px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3 .rb-sm-seam {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+/* phones: the route stands upright so each tag stays large enough to carry its name; the seam runs down */
+@media (max-width: 599.98px) {
+  .v3 .rb-sm-route {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    justify-items: center;
+  }
+  .v3 .rb-sm-node {
+    width: 64%;
+  }
+  .v3 .rb-sm-seam {
+    left: 50%;
+    right: auto;
+    top: 12%;
+    bottom: 12%;
+    width: 3px;
+    height: auto;
+    background: repeating-linear-gradient(180deg, var(--rb-red) 0 12px, transparent 12px 20px);
+    transform-origin: 50% 0;
+  }
+  html.u-on .v3 .rb-sm-route:not(.in) .rb-sm-seam {
+    transform: scaleY(0);
+  }
+}
+.v3 .rb-sm-node {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- /industries 3: the rolling list. Large names; the open one's summary sits in the column beside it ---------- */
+.v3 .rb-roll-names {
+  position: relative;
+  margin: clamp(8px, 2vw, 24px) 0 0;
+  padding: 0 0 clamp(48px, 7vw, 96px);
+  list-style: none;
+}
+.v3 .rb-roll-names > li {
+  position: relative;
+  padding: clamp(6px, 0.8vw, 10px) 0;
+}
+.v3 .rb-roll-name {
+  width: 56%;
+  font: 800 clamp(30px, 4.4vw, 60px) / 1.04 var(--display);
+  color: var(--rb-second);
+  transition: transform 420ms var(--rb-ease);
+}
+.v3 .rb-roll-names > li[data-on] .rb-roll-name {
+  color: var(--rb-ink);
+}
+.v3 .rb-roll-sum {
+  position: absolute;
+  top: clamp(10px, 1.2vw, 16px);
+  left: 60%;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--rb-ink);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 260ms var(--rb-ease), transform 360ms var(--rb-ease);
+}
+.v3 .rb-roll-sum span {
+  display: block;
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.v3 .rb-roll-names > li[data-on] .rb-roll-sum,
+.v3 .rb-roll-names > li:focus-within .rb-roll-sum {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+/* the roll: each name rises into place as it scrolls in, scrubbed by its own view */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v3 .rb-roll-name {
+      animation: rb-roll linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 30%;
+    }
+  }
+}
+@keyframes rb-roll {
+  from {
+    opacity: 0;
+    translate: 0 70%;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+/* touch and narrow screens: every summary open under its name */
+@media (hover: none), (max-width: 899.98px) {
+  .v3 .rb-roll-names > li {
+    padding: 14px 0;
+  }
+  .v3 .rb-roll-name {
+    width: auto;
+    color: var(--rb-ink);
+    transform: none !important;
+  }
+  .v3 .rb-roll-sum {
+    position: static;
+    margin-top: 10px;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+/* narrow screens: the names fade up in place, no travel over the open summaries */
+@media (max-width: 899.98px) {
+  .v3 .rb-roll-name {
+    animation-name: rb-roll-fade;
+  }
+}
+@keyframes rb-roll-fade {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- /how-it-works 2: one week ruler per stage, the three parts dropped onto their weeks ---------- */
+.v3 .rb-hs-ruler {
+  margin-top: clamp(16px, 2vw, 24px);
+}
+.v3 .rb-hs-scale {
+  position: relative;
+  height: 34px;
+}
+.v3 .rb-hs-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--rb-ink);
+  transform-origin: 0 50%;
+  transition: transform 800ms var(--rb-ease);
+}
+.v3 .rb-hs-ruler[data-open] .rb-hs-line {
+  right: 12%;
+}
+/* the open-ended ruler keeps going: a stitched run off the end */
+.v3 .rb-hs-ruler[data-open] .rb-hs-scale::after {
+  content: "";
+  position: absolute;
+  left: 88%;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--rb-ink) 0 8px, transparent 8px 14px);
+}
+.v3 .rb-hs-tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--x) * 100%);
+  padding: 0 0 10px 8px;
+  font-size: 13px;
+  color: var(--rb-quiet);
+  white-space: nowrap;
+  border-left: 2px solid var(--rb-ink);
+  height: 22px;
+  line-height: 1;
+  transition: opacity 400ms var(--rb-ease) calc(300ms + var(--x) * 500ms);
+}
+.v3 .rb-hs-ruler[data-open] .rb-hs-tick {
+  left: calc(var(--x) * 88%);
+}
+.v3 .rb-hs-lanes {
+  display: grid;
+  gap: clamp(14px, 1.6vw, 20px);
+  margin-top: 14px;
+}
+.v3 .rb-hs-lanes > div {
+  position: relative;
+  padding-top: 14px;
+  padding-left: calc(var(--a) * 100%);
+  transition: opacity 420ms var(--rb-ease), transform 520ms var(--rb-ease);
+  transition-delay: calc(700ms + var(--j) * 140ms);
+}
+.v3 .rb-hs-span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--a) * 100%);
+  width: calc((var(--b) - var(--a)) * 100%);
+  height: 3px;
+  background: repeating-linear-gradient(90deg, rgb(29 29 29 / 0.42) 0 10px, transparent 10px 16px);
+}
+.v3 .rb-hs-lanes dt {
+  font-size: 13px;
+  color: var(--rb-quiet);
+}
+.v3 .rb-hs-lanes dd {
+  max-width: 560px;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--rb-ink);
+}
+/* what you receive is pinned to the end of the ruler, red */
+.v3 .rb-hs-lanes > .rb-hs-exit {
+  padding-left: 40%;
+  text-align: right;
+}
+.v3 .rb-hs-lanes > .rb-hs-exit dd {
+  margin-left: auto;
+  font-weight: 600;
+}
+.v3 .rb-hs-lanes > .rb-hs-exit dt {
+  color: var(--rb-red);
+}
+.v3 .rb-hs-exit .rb-hs-span {
+  background: var(--rb-red);
+}
+/* the reveal: the ruler draws, its weeks appear, then the three parts drop onto their weeks */
+html.u-on .v3 .rb-hs-ruler:not(.in) .rb-hs-line {
+  transform: scaleX(0);
+}
+html.u-on .v3 .rb-hs-ruler:not(.in) .rb-hs-tick {
+  opacity: 0;
+}
+html.u-on .v3 .rb-hs-ruler:not(.in) .rb-hs-lanes > div {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+@media (max-width: 699.98px) {
+  .v3 .rb-hs-lanes > div,
+  .v3 .rb-hs-lanes > .rb-hs-exit {
+    padding-left: 0;
+    text-align: left;
+  }
+  .v3 .rb-hs-lanes > .rb-hs-exit dd {
+    margin-left: 0;
+  }
+  .v3 .rb-hs-tick {
+    font-size: 12px;
+    padding-left: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3 .rb-hs-line,
+  .v3 .rb-hs-tick,
+  .v3 .rb-hs-lanes > div {
+    transition: none;
+  }
+}
+.v3 .rb-hs-lanes > .rb-hs-exit {
+  background: none !important;
+  border-top: 0 !important;
+}
+.v3 .rb-hs-lanes dd {
+  margin-inline: 0;
+}
+.v3 .rb-hs-lanes > .rb-hs-exit dd {
+  margin-left: auto;
+}
+@media (max-width: 699.98px) {
+  .v3 .rb-hs-lanes > .rb-hs-exit dd {
+    margin-left: 0;
+  }
+}
+
+/* ================= Scroll effects (each section's own move while it scrolls through) =================
+   Scrubbed by the piece's own view timeline. Only the individual translate, rotate and scale properties are used,
+   so they ride on top of each piece's drop-in transform. No view timelines: the pieces simply stay still.
+   Reduced motion: nothing moves. Kinds:
+     float   pieces drift upward at their own depth (parallax)
+     gather  pieces start spread apart and close in to their places as the section arrives
+     spin    gears turn with the scroll, nuts turn the other way, tags swing
+     rise    pieces come up from below one after another
+     roll    pieces roll in from the left, turning as they come
+     sway    the tags swing on their strings, the rest bob */
+@keyframes fx-float {
+  from { translate: 0 14%; }
+  to { translate: 0 -14%; }
+}
+@keyframes fx-gather {
+  from { translate: calc(var(--x, 0) * var(--fxg, 4px)) calc(12% + var(--i, 0) * 4%); }
+  to { translate: 0 0; }
+}
+@keyframes fx-spin { from { rotate: -70deg; } to { rotate: 70deg; } }
+@keyframes fx-spin-back { from { rotate: 60deg; } to { rotate: -60deg; } }
+@keyframes fx-swing { from { rotate: -12deg; } to { rotate: 12deg; } }
+@keyframes fx-rise {
+  from { translate: 0 calc(22% + var(--i, 0) * 8%); scale: 0.94; opacity: 0; }
+  40% { opacity: 1; }
+  to { translate: 0 0; scale: 1; opacity: 1; }
+}
+@keyframes fx-roll-pc { from { translate: -120% 0; } to { translate: 0 0; } }
+@keyframes fx-roll-img { from { rotate: -200deg; } to { rotate: 0deg; } }
+@keyframes fx-bob {
+  from { translate: 0 6%; }
+  to { translate: 0 -6%; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* float */
+    /* the whole composition drifts as one, so stacked pieces never part */
+    :is(.rb-rec-problem, .rb-uses, .rb-ab, .rb-hm, .rb-ce, .rb-ip-who, .rb-sb, .rb-ar) .rb-felt {
+      animation: fx-float linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    /* gather */
+    :is(.rb-rec-head, .rb-ih, .rb-ip-hero, .rb-sm, .rb-at, .rb-hr, .rb-cx-head, .rb-hq) .rb-felt-pc {
+      animation: fx-gather linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+    /* spin */
+    :is(.rb-rec-ready, .rb-hh, .rb-sh, .rb-fh, .rb-chg, .rb-ip-groups, .rb-ip-faq) .rb-felt-pc:is([data-p="gear"]) .rb-felt-face {
+      animation: fx-spin linear both;
+      animation-timeline: view();
+    }
+    :is(.rb-rec-ready, .rb-hh, .rb-sh, .rb-fh, .rb-chg, .rb-ip-groups, .rb-ip-faq) .rb-felt-pc[data-p="nut"] .rb-felt-face {
+      animation: fx-spin-back linear both;
+      animation-timeline: view();
+    }
+    :is(.rb-rec-ready, .rb-hh, .rb-sh, .rb-fh, .rb-chg, .rb-ip-groups, .rb-ip-faq) .rb-felt-pc[data-p="tag"] .rb-felt-face {
+      transform-origin: 50% 8%;
+      animation: fx-swing linear both;
+      animation-timeline: view();
+    }
+    /* rise */
+    :is(.rb-rec-io, .rb-if, .rb-aw, .rb-ip-rec, .rb-hc, .rb-cn, .rb-fc, .rb-sq) .rb-felt-pc {
+      animation: fx-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 12%) cover calc(35% + var(--i, 0) * 8%);
+    }
+    /* roll */
+    :is(.rb-rec-rel, .rb-ah, .rb-ft, .rb-sc, .rb-ip-bound, .rb-stg) .rb-felt-pc:is([data-p="coins"], [data-p="gear"], [data-p="nut"]) {
+      animation: fx-roll-pc linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+    :is(.rb-rec-rel, .rb-ah, .rb-ft, .rb-sc, .rb-ip-bound, .rb-stg) .rb-felt-pc:is([data-p="coins"], [data-p="gear"], [data-p="nut"]) .rb-felt-face {
+      animation: fx-roll-img linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+    /* sway */
+    :is(.rb-desk-sec, .rb-conn, .rb-fr, .rb-fp, .rb-sr, .rb-hs, .rb-im) .rb-felt-pc[data-p="tag"] .rb-felt-face {
+      transform-origin: 50% 8%;
+      animation: fx-swing linear both;
+      animation-timeline: view();
+    }
+    :is(.rb-desk-sec, .rb-conn, .rb-fr, .rb-fp, .rb-sr, .rb-hs, .rb-im) .rb-felt {
+      animation: fx-bob linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+/* ---------- Record pages: the head's object larger ---------- */
+@media (min-width: 900px) {
+  .v3 .rb-rec-head-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 40px 56px;
+  }
+}
+/* how the work moves: a tag runs the stitched line from the first step to the last as the section scrolls */
+.rb-rec-track {
+  position: relative;
+  container-type: inline-size;
+}
+.rb-rec-runner {
+  display: none;
+}
+@media (min-width: 900px) {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .v3 .rb-rec-track {
+        padding-top: 8px;
+      }
+      .rb-rec-runner {
+        display: block;
+        position: absolute;
+        left: 0;
+        /* its foot on the stitched line: the list's top margin, the track's 8px, the line 9px down, less its height */
+        top: calc(clamp(40px, 5vw, 64px) + 17px - 52px);
+        width: 40px;
+        height: auto;
+        transform-origin: 50% 8%;
+        animation: rb-run linear both;
+        animation-timeline: view();
+        animation-range: cover 20% cover 75%;
+      }
+    }
+  }
+}
+@keyframes rb-run {
+  from { translate: 0 0; rotate: -14deg; }
+  50% { rotate: 10deg; }
+  to { translate: calc(100cqi - 100%) 0; rotate: -6deg; }
+}
+/* inputs and outputs: three tags slide in behind the carton */
+@media (min-width: 900px) {
+  .v3 .rb-rec-io-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 30vw, 340px) minmax(0, 1fr);
+  }
+}
+.rb-rec-mid {
+  position: relative;
+}
+.rb-rec-feed {
+  position: absolute;
+  z-index: 0;
+  left: 6%;
+  bottom: calc(16% + var(--k) * 9%);
+  width: 15%;
+  height: auto;
+  opacity: 0;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rb-rec-feed {
+      opacity: 1;
+      animation: rb-feed linear both;
+      animation-timeline: view();
+      animation-range: cover calc(15% + var(--k) * 12%) cover calc(50% + var(--k) * 12%);
+    }
+  }
+}
+@keyframes rb-feed {
+  from { translate: -260% 0; rotate: -18deg; scale: 1; }
+  80% { scale: 0.9; }
+  to { translate: 120% -10%; rotate: 4deg; scale: 0.6; }
+}
+.rb-rec-mid .rb-felt {
+  z-index: 1;
+}
+/* readiness: the measuring scale under the ladder */
+.rb-rec-scale {
+  width: clamp(220px, 26vw, 320px);
+  margin: clamp(16px, 2vw, 28px) 0 4px;
+}
+@media (max-width: 899.98px) {
+  .rb-rec-feed {
+    display: none;
+  }
+  .rb-rec-scale {
+    width: 220px;
+  }
+}
+.v3 .rb-rec-papers {
+  width: clamp(280px, 42vw, 520px);
+}
+
+/* ---------- Home 5: each kind of business stands on the hedge as its line takes over; the stands travel along
+   the hedge, in from the right and away to the left ---------- */
+.rb-for-stand {
+  --sw: clamp(230px, 30vw, 400px);
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - var(--sw) / 2);
+  bottom: clamp(52px, 8.4vw, 130px);
+  width: var(--sw);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(110%, 0, 0) rotate(5deg);
+  transition:
+    opacity 360ms ease,
+    transform 820ms var(--rb-ease);
+}
+.rb-for-stage:not([data-step]) .rb-for-stand[data-i="0"],
+.rb-for-stage[data-step="0"] .rb-for-stand[data-i="0"],
+.rb-for-stage[data-step="1"] .rb-for-stand[data-i="1"],
+.rb-for-stage[data-step="2"] .rb-for-stand[data-i="2"],
+.rb-for-stage[data-step="3"] .rb-for-stand[data-i="3"] {
+  opacity: 1;
+  transform: none;
+}
+.rb-for-stage[data-step="1"] .rb-for-stand[data-i="0"],
+.rb-for-stage[data-step="2"] .rb-for-stand[data-i="0"],
+.rb-for-stage[data-step="2"] .rb-for-stand[data-i="1"],
+.rb-for-stage[data-step="3"] .rb-for-stand[data-i="0"],
+.rb-for-stage[data-step="3"] .rb-for-stand[data-i="1"],
+.rb-for-stage[data-step="3"] .rb-for-stand[data-i="2"] {
+  transform: translate3d(-110%, 0, 0) rotate(-5deg);
+}
+@media (max-width: 699.98px) {
+  .rb-for-stand {
+    --sw: 190px;
+    bottom: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-for-stand {
+    transition: opacity 200ms ease;
+    transform: none !important;
+  }
+}
+
+/* /applications 4: the readiness scale large enough to carry its name, held beside the five labels */
+.v3 .rb-ar-art {
+  width: min(420px, 92%);
+}
+
+/* ---------- FAQ chats: a felt piece under the heading, the column held while the questions scroll ---------- */
+.rb-faq-art {
+  width: clamp(220px, 26vw, 340px);
+  margin-top: clamp(20px, 3vw, 40px);
+}
+@media (min-width: 900px) {
+  .v3 .rb-faq-grid > div:first-child {
+    position: sticky;
+    top: 110px;
+    align-self: start;
+  }
+}
+@media (max-width: 899.98px) {
+  .rb-faq-art {
+    width: 200px;
+  }
+}
+/* industry pages: the records rules and the boundary objects larger */
+.v3 .rb-ip-rules-art {
+  width: min(300px, 100%);
+}
+.v3 .rb-ip-bound-art {
+  width: clamp(200px, 22vw, 280px);
+}
+
+/* foundation 2: the hand-off at the system boundary, under the short label */
+.rb-fp-art {
+  width: clamp(200px, 24vw, 320px);
+  margin-top: clamp(16px, 2.4vw, 32px);
+}
+/* about 4: the four rules' sheet beside the heading */
+.rb-ab-art {
+  justify-self: end;
+  width: clamp(200px, 24vw, 320px);
+}
+@media (max-width: 899.98px) {
+  .rb-ab-art {
+    justify-self: start;
+    width: 200px;
+  }
+}
+
+/* contact 1: the email that starts it, as felt, under the facts */
+.rb-cn-art {
+  width: clamp(240px, 34vw, 420px);
+  margin: clamp(8px, 2vw, 24px) 0 0 40px;
+}
+
+/* ================= Alignment pass 11-23: gaps, edges and covers ================= */
+/* a page's title and the lede under it never touch */
+.v3 .rb-main :is(h1, h2) + :is(.rb-lede, .rb-faq-proof, .rb-faq-art, .rb-ce-art) {
+  margin-top: clamp(14px, 1.6vw, 22px);
+}
+/* home 6: below 1200 the slips sit in the page's gutter like everything else */
+@media (max-width: 1199.98px) {
+  .v3 .rb-main .rb-chg-cards {
+    margin-inline: auto;
+  }
+}
+/* catalogue: a stuck function head covers the strip above it too (the nav only hangs in the middle), so rows never
+   show between the top of the screen and the head. Only while stuck, and only where the tool bar does not stick. */
+@supports (container-type: scroll-state) {
+  .v3 .rb-main > .rb-cx .cat-group {
+    container-type: scroll-state;
+  }
+  @media not ((min-height: 901px) and (min-aspect-ratio: 10/11)) {
+    @container scroll-state(stuck: top) {
+      .v3 .rb-main > .rb-cx .cat-group-letter::before {
+        content: "";
+        position: absolute;
+        left: -8px;
+        right: -8px;
+        bottom: 100%;
+        height: 120px;
+        background: var(--rb-paper);
+        pointer-events: none;
+      }
+    }
+  }
+}
+/* phones: pieces gather from nearer, so none starts outside its panel */
+@media (max-width: 699.98px) {
+  .v3 {
+    --fxg: 1.2px;
+  }
+}
+/* /foundation 4 on narrow screens: the rail's text clears the vertical line (the shared list reset took its padding) */
+@media (max-width: 999.98px) {
+  .v3 .rb-main .rb-ft-rail {
+    padding-left: 32px;
+  }
+}
+/* contact: the email takes the whole row so the address never breaks */
+.v3 .rb-cn-facts > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* contact: the request title and its lede keep the same gap as every other page */
+.v3 .rb-main .ct-head + .cr-lede {
+  margin-top: clamp(14px, 1.6vw, 22px);
+}
+
+/* /foundation hero stack on phones: each plate's name sits fully on its own visible strip */
+@media (max-width: 699.98px) {
+  .v3 .rb-fh-plate { top: calc(var(--i) * 13% - 26%); }
+  .v3 .rb-fh-plate span { font-size: 13px; }
+}
+
+/* catalogue legend on phones: two true columns, so wrapped stages line up */
+@media (max-width: 699.98px) {
+  .v3 .rb-main .rb-cx-labels { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 28px; row-gap: 10px; }
+}
+
+/* /about: the Demaze note sits on the same paper as the page, so its text keeps the column's left edge */
+.v3 .rb-main .rb-at-demaze { padding: 0; margin-top: 44px; }
+
+/* /foundation records: four groups fill four columns (two by two below 1200px), never a lone group on a row */
+@media (min-width: 900px) {
+  .v3 .rb-main .rb-fr-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
+}
+@media (min-width: 1200px) {
+  .v3 .rb-main .rb-fr-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 36px; }
+}
+.v3 .rb-main .rb-fr-apps { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; justify-items: start; }
+.v3 .rb-main .rb-fr-apps > span { grid-column: 1; grid-row: 1; }
+.v3 .rb-main .rb-fr-apps > a { grid-column: 2; }
+
+/* ================= 11-23 walkthrough: the figures on the beam ================= */
+/* every figure and prop stands on the beam's top line (the strip's flange is 61% down the band) */
+.v3 .rb-beam { --line: 42.5%; }
+.v3 .rb-char { top: auto; bottom: calc(var(--line) - var(--pad, 2.3%) * 0.4); }
+.v3 .rb-beam-prop {
+  position: absolute;
+  left: var(--x);
+  bottom: calc(var(--line) - 0.6%);
+  width: var(--w);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  animation: rb-drop 900ms var(--rb-spring) both;
+  animation-delay: calc(620ms + var(--i) * 90ms);
+}
+.rb-foot-cast .rb-beam-prop { animation: none; }
+@media (prefers-reduced-motion: reduce) { .v3 .rb-beam-prop { animation: none; } }
+
+/* hero: the headline and the side copy start on one line */
+@media (min-width: 900px) {
+  .v3 .rb-main .rb-hero-top { align-items: start; }
+  .v3 .rb-main .rb-hero-side { padding: 0; margin-top: -4px; }
+}
+/* hero: the beam closes up under the copy instead of leaving an empty band (the height follows the window up to the width) */
+@media (min-width: 900px) {
+  .v3 .rb-main .rb-hero { min-height: max(640px, min(100svh, 44vw + 300px)); }
+  .v3 .rb-main .rb-hero-beam { margin-top: 8px; }
+}
+
+/* ================= one transition language: sewn on (components/rb/Handoff.tsx) ================= */
+/* every panel has a running stitch just inside its edge; it sews itself on, left to right, as the panel arrives */
+.v3 .rb-seam {
+  position: absolute;
+  inset: 9px;
+  z-index: 30;
+  border: 1.5px dashed rgb(28 30 38 / 0.16);
+  border-radius: calc(var(--rb-round) - 9px);
+  pointer-events: none;
+  clip-path: inset(0 calc((1 - var(--sew, 1)) * 100%) 0 0);
+}
+.v3 .rb-main > section:first-child > .rb-seam { border-top-color: transparent; border-radius: 0 0 calc(var(--rb-round) - 9px) calc(var(--rb-round) - 9px); top: -2px; }
+@media (max-width: 699.98px) { .v3 .rb-seam { inset: 6px; border-radius: calc(var(--rb-round) - 6px); } }
+
+/* ================= home 2: the three launch desks, one per scroll step ================= */
+.v3 .rb-main .rb-desk-sec { padding-block: 0; }
+.v3 .rb-desk-sec .rb-pin { height: calc(var(--n) * 70svh + 100svh); }
+.rb-dk-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(14px, 2.2vh, 24px);
+  height: 100svh;
+  padding: clamp(64px, 11vh, 104px) 0 clamp(14px, 2.4vh, 24px);
+}
+.rb-dk-intro { display: grid; justify-items: center; gap: clamp(12px, 2vh, 20px); }
+.v3 .rb-main .rb-dk-title { font-size: clamp(28px, 3.4vw, 50px); }
+.rb-dk-title > span { display: block; }
+.rb-dk-leads { display: grid !important; }
+.rb-dk-leads > span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  translate: 0 0.45em;
+  transition: opacity 260ms ease, translate 520ms var(--rb-ease);
+}
+.rb-dk-stage:is([data-step="0"]) .rb-dk-leads > [data-i="0"],
+.rb-dk-stage:is([data-step="1"]) .rb-dk-leads > [data-i="1"],
+.rb-dk-stage:is([data-step="2"]) .rb-dk-leads > [data-i="2"] { opacity: 1; translate: 0 0; }
+/* the three desks as a stepper: name, code, and a thread that fills while the desk is open */
+.v3 .rb-main .rb-dk-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 28px);
+  width: min(720px, 100%);
+  text-align: left;
+}
+.rb-dk-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  font: 600 14px/1.25 var(--display);
+  color: var(--rb-quiet);
+  transition: color 300ms ease;
+}
+.rb-dk-code { font: 500 12px/1 var(--text); color: var(--rb-quiet); }
+.rb-dk-steps li > i {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: var(--rb-mist);
+  overflow: hidden;
+}
+.rb-dk-steps li > i::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--c);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 700ms var(--rb-ease);
+}
+.rb-dk-stage[data-step="0"] .rb-dk-steps [data-i="0"],
+.rb-dk-stage[data-step="1"] .rb-dk-steps [data-i="1"],
+.rb-dk-stage[data-step="2"] .rb-dk-steps [data-i="2"] { color: var(--rb-ink); }
+.rb-dk-stage[data-step="0"] .rb-dk-steps [data-i="0"] > i::after,
+.rb-dk-stage:is([data-step="1"], [data-step="2"]) .rb-dk-steps :is([data-i="0"], [data-i="1"]) > i::after,
+.rb-dk-stage[data-step="2"] .rb-dk-steps [data-i="2"] > i::after { transform: scaleX(1); }
+/* the desks share one place; the open one is in front */
+.rb-dk-panes { display: grid; min-height: 0; }
+.rb-dk-panes > .rb-desk {
+  grid-area: 1 / 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(26px) scale(0.975);
+  transition: opacity 360ms ease, transform 640ms var(--rb-ease), visibility 0s linear 640ms;
+  will-change: auto;
+}
+.rb-dk-stage[data-step="0"] .rb-dk-panes > [data-i="0"],
+.rb-dk-stage[data-step="1"] .rb-dk-panes > [data-i="1"],
+.rb-dk-stage[data-step="2"] .rb-dk-panes > [data-i="2"] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.v3 .rb-dk-panes .rb-desk-body { min-height: 0; overflow: hidden; }
+.v3 .rb-dk-panes .rb-desk-main { gap: 10px; padding: 16px 18px; overflow: hidden; }
+.v3 .rb-dk-panes .rb-msg { font-size: 13.5px; line-height: 1.45; }
+.v3 .rb-dk-panes .rb-msg-app > img { width: 44px; }
+.v3 .rb-dk-panes .rb-desk-team img { width: 34px; }
+.v3 .rb-dk-panes .rb-desk-team li { grid-template-columns: 34px minmax(0, 1fr) 90px; padding: 5px 12px 5px 6px; }
+.v3 .rb-dk-panes .rb-msg-app p,
+.v3 .rb-dk-panes .rb-msg-in,
+.v3 .rb-dk-panes .rb-msg-flag { padding: 10px 14px; }
+.v3 .rb-dk-panes :is(.rb-desk-side, .rb-desk-out) { padding: 14px 12px; overflow: hidden; }
+/* the open desk plays its case: the record arrives, the reply, the checks fill, the flag, the actions */
+.rb-dk-panes .rb-desk :is(.rb-msg, .rb-desk-acts, .rb-desk-team li, .rb-desk-out li) {
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transform-origin: 0 100%;
+  transition: opacity 300ms ease, transform 500ms var(--rb-spring);
+}
+.rb-dk-panes .rb-desk .rb-desk-team li > i > i { transform: scaleX(0); transition: transform 1200ms var(--rb-ease); }
+.rb-dk-stage[data-step="0"] .rb-dk-panes > [data-i="0"],
+.rb-dk-stage[data-step="1"] .rb-dk-panes > [data-i="1"],
+.rb-dk-stage[data-step="2"] .rb-dk-panes > [data-i="2"] {
+  & :is(.rb-msg, .rb-desk-acts, .rb-desk-team li, .rb-desk-out li) { opacity: 1; transform: none; }
+  & .rb-desk-team li > i > i { transform: scaleX(var(--p)); transition-delay: 900ms; }
+  & .rb-msg-in { transition-delay: 120ms; }
+  & .rb-msg-app { transition-delay: 380ms; }
+  & .rb-desk-team li:nth-child(1) { transition-delay: 560ms; }
+  & .rb-desk-team li:nth-child(2) { transition-delay: 660ms; }
+  & .rb-desk-team li:nth-child(3) { transition-delay: 760ms; }
+  & .rb-msg-flag { transition-delay: 1150ms; }
+  & .rb-desk-acts { transition-delay: 1350ms; }
+  & .rb-desk-out li { transition-delay: calc(300ms + var(--o, 0) * 90ms); }
+}
+.rb-dk-panes .rb-desk-out li:nth-child(2) { --o: 1; }
+.rb-dk-panes .rb-desk-out li:nth-child(3) { --o: 2; }
+.rb-dk-panes .rb-msg-in { transform-origin: 100% 100%; }
+.v3 .rb-main .rb-desk-sec .rb-desk-note { margin: 0; }
+@media (max-width: 699.98px) {
+  .rb-dk-stage { padding-top: 76px; gap: 12px; }
+  .v3 .rb-main .rb-dk-title { font-size: 26px; }
+  .rb-dk-steps li { font-size: 12.5px; grid-template-columns: 1fr; }
+  .rb-dk-code { display: none; }
+  .v3 .rb-dk-panes .rb-desk-team li { grid-template-columns: 28px minmax(0, 1fr); }
+  .v3 .rb-dk-panes .rb-desk-team img { width: 28px; }
+  .v3 .rb-dk-panes .rb-msg { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-dk-panes .rb-desk :is(.rb-msg, .rb-desk-acts, .rb-desk-team li, .rb-desk-out li) { transition: none; }
+}
+/* the three checks sit side by side, so the flag and the actions fit in the window at 650 tall */
+@media (min-width: 700px) {
+  .v3 .rb-dk-panes .rb-desk-team { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .v3 .rb-dk-panes .rb-desk-team li { grid-template-columns: 30px minmax(0, 1fr); align-items: start; padding: 8px 10px 9px 6px; row-gap: 6px; font-size: 12px; line-height: 1.35; }
+  .v3 .rb-dk-panes .rb-desk-team li b { font-size: 12.5px; }
+  .v3 .rb-dk-panes .rb-desk-team img { width: 30px; }
+  .v3 .rb-dk-panes .rb-desk-team li > i { grid-column: 1 / -1; }
+}
+@media (max-width: 699.98px) {
+  .v3 .rb-main .rb-dk-title { font-size: 22px; }
+  .v3 .rb-dk-panes .rb-desk-team { display: none; }
+  .v3 .rb-dk-panes .rb-desk-bar .rb-status { display: none; }
+  .v3 .rb-dk-panes .rb-desk-bar { height: 34px; }
+  .v3 .rb-main .rb-desk-sec .rb-desk-note { font-size: 12px; }
+}
+/* the stage is centred and the desk keeps a working height (no stretched window on tall screens) */
+.rb-dk-stage { grid-template-rows: auto auto auto; align-content: center; padding-top: clamp(56px, 8vh, 96px); }
+.rb-dk-panes { height: min(calc(100svh - 215px), 560px); }
+@media (min-width: 700px) {
+  .v3 .rb-main .rb-desk-sec .rb-desk-note { display: none; }
+  .rb-dk-panes { height: min(calc(100svh - 190px), 560px); }
+}
+@media (max-width: 699.98px) {
+  .rb-dk-stage { padding-top: 64px; gap: 10px; }
+  .rb-dk-panes { height: calc(100svh - 252px); }
+  .v3 .rb-dk-panes .rb-desk-main { gap: 8px; padding: 12px; }
+  .v3 .rb-dk-panes .rb-msg { font-size: 12.5px; }
+  .v3 .rb-dk-panes .rb-msg-in .rb-msg-k { display: none; }
+  .v3 .rb-dk-panes .rb-desk-act { padding: 8px 12px; font-size: 12px; }
+  .v3 .rb-dk-panes .rb-desk-acts { gap: 6px; }
+}
+
+/* ---------- Home 3 (walkthrough 11-23): each source its own figure on one stitched line, its words under it ---------- */
+.rb-src {
+  --fh: clamp(112px, 13vw, 168px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 clamp(14px, 2.4vw, 36px);
+  max-width: 1160px;
+  margin: clamp(40px, 5vw, 64px) auto 0;
+  padding: 0;
+  list-style: none;
+}
+/* the line they stand on: a felt strip with a running stitch, full width of the row */
+.rb-src::before {
+  content: "";
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: calc(var(--fh) - 10px);
+  height: 18px;
+  border-radius: 9px;
+  background: #ecebe6;
+  box-shadow: inset 0 -3px 0 rgb(29 29 29 / 0.06);
+}
+.rb-src::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--fh) - 2px);
+  border-top: 1.5px dashed rgb(29 29 29 / 0.22);
+}
+.rb-src-item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: var(--fh) auto auto;
+  align-content: start;
+  text-align: left;
+}
+.rb-src-fig {
+  align-self: end;
+  justify-self: center;
+  display: block;
+  width: min(100%, calc((var(--fh) - 6px) * var(--ar)));
+  margin-bottom: 2px;
+  transition: transform 700ms var(--rb-spring), opacity 400ms ease;
+  transition-delay: calc(var(--i) * 90ms + 80ms);
+}
+html.u-on [data-u="drop"]:not(.in) .rb-src-fig {
+  opacity: 0;
+  transform: translateY(-36%) rotate(-6deg);
+  transition: none;
+}
+.rb-src-name {
+  margin: 22px 0 6px;
+  font: 600 clamp(16px, 1.45vw, 19px) / 1.2 var(--display);
+  color: var(--rb-ink);
+}
+.rb-src-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgb(29 29 29 / 0.7);
+  max-width: 24ch;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rb-src-item:hover .rb-src-fig {
+    transform: translateY(-7px);
+    transition: transform 260ms var(--rb-ease);
+  }
+}
+.v3 .rb-main .rb-src-foot {
+  margin-top: clamp(36px, 4.5vw, 56px);
+}
+@media (max-width: 899.98px) {
+  .rb-src {
+    --fh: 96px;
+    grid-template-columns: 1fr;
+    gap: 0;
+    max-width: 520px;
+  }
+  .rb-src::before,
+  .rb-src::after {
+    display: none;
+  }
+  .rb-src-item {
+    grid-template-columns: 104px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 16px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1.5px dashed rgb(29 29 29 / 0.16);
+  }
+  .rb-src-item:last-child { border-bottom: 0; }
+  .rb-src-fig {
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: min(100%, calc(84px * var(--ar)));
+    max-height: 92px;
+  }
+  .rb-src-name { margin: 0 0 4px; align-self: end; }
+  .rb-src-text { align-self: start; font-size: 14px; max-width: none; }
+}
+
+/* ---------- Text links (walkthrough 11-23: the underline read odd): no rule at rest; the arrow sits in a felt
+   disc; on hover the disc fills and a line draws in under the words from the left ---------- */
+.v3 .rb-link {
+  position: relative;
+  gap: 10px;
+  padding-block: 4px;
+  text-decoration: none;
+}
+.v3 .rb-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 38px;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 320ms var(--rb-ease);
+}
+.v3 .rb-link svg {
+  box-sizing: content-box;
+  width: 15px;
+  height: 15px;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--rb-mist, #ecebe6);
+  color: var(--rb-ink);
+  transition:
+    transform 260ms var(--rb-ease),
+    background-color 200ms ease,
+    color 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-link:hover::after { transform: scaleX(1); }
+  .v3 .rb-link:hover svg { background: var(--rb-ink); color: #fff; transform: translateX(3px); }
+}
+.v3 .rb-link:focus-visible::after { transform: scaleX(1); }
+.v3 .rb-link:active svg { transform: scale(0.94); }
+@media (max-width: 899.98px) {
+  .rb-src-item { grid-template-columns: 86px 1fr; padding: 10px 0; }
+  .rb-src-fig { width: min(100%, calc(70px * var(--ar))); }
+}
+
+/* ---------- Home 4 (walkthrough 11-23): both halves carry equal weight; the left shows what the workflow reads and
+   its own figure standing on a felt strip, so there is no dead space under the question ---------- */
+@media (min-width: 900px) { .v3 .rb-main .rb-tabs-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.rb-tabs-ask { display: flex; flex-direction: column; }
+.rb-tabs-reads { margin-top: 26px; }
+.rb-tabs-reads ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rb-tabs-reads li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--rb-ink);
+  animation: rb-in 460ms var(--rb-ease) both calc(var(--n, 0) * 60ms + 80ms);
+}
+.rb-tabs-reads li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.42em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.14);
+}
+.rb-tabs-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4%;
+  margin-top: auto;
+  padding: 22px 6% 0;
+  min-height: 150px;
+}
+.rb-tabs-stage::before {
+  content: "";
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: -6px;
+  height: 16px;
+  border-radius: 8px;
+  background: #ecebe6;
+  box-shadow: inset 0 -3px 0 rgb(29 29 29 / 0.06);
+}
+.rb-tabs-stage::after {
+  content: "";
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  bottom: 1px;
+  border-top: 1.5px dashed rgb(29 29 29 / 0.2);
+}
+.rb-tabs-fig, .rb-tabs-prop { position: relative; z-index: 1; display: block; margin-bottom: -4px; animation: rb-drop 760ms var(--rb-spring) both 160ms; }
+.rb-tabs-fig { width: min(62%, calc(clamp(130px, 15vw, 196px) * var(--ar))); }
+.rb-tabs-prop { width: min(30%, calc(clamp(70px, 7.5vw, 96px) * var(--ar))); animation-delay: 300ms; }
+.v3 .rb-main .rb-tabs-result { display: flex; flex-direction: column; }
+.v3 .rb-main .rb-tabs-card { max-width: none; }
+.v3 .rb-main .rb-tabs-acts { margin-top: auto; padding-top: 18px; }
+@media (max-width: 899.98px) {
+  .rb-tabs-result { padding-bottom: clamp(22px, 2.6vw, 36px); }
+  .v3 .rb-main .rb-tabs-result { min-height: 0; padding-bottom: 22px; }
+  .rb-tabs-stage { min-height: 120px; margin-top: 22px; }
+  .rb-tabs-fig { width: min(55%, calc(112px * var(--ar))); }
+}
+/* how it starts: three stops on one stitched track */
+.rb-tabs-path ol { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 6px 0 0; padding: 22px 0 0; list-style: none; }
+.rb-tabs-path ol::before { content: ""; position: absolute; left: 6px; right: 16%; top: 6px; border-top: 1.5px dashed rgb(29 29 29 / 0.25); }
+.rb-tabs-path li { position: relative; display: grid; gap: 2px; font-size: 13.5px; line-height: 1.35; color: var(--rb-quiet); }
+.rb-tabs-path li::before { content: ""; position: absolute; left: 0; top: -22px; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--c); box-sizing: border-box; animation: rb-in 420ms var(--rb-ease) both calc(var(--n) * 90ms + 300ms); }
+.rb-tabs-path li:first-child::before { background: var(--c); }
+.rb-tabs-path b { font: 600 14.5px/1.3 var(--display); color: var(--rb-ink); }
+.rb-tabs-card.rb-tabs-path { animation-delay: 360ms; }
+@media (max-width: 420px) { .rb-tabs-path ol { gap: 8px; } .rb-tabs-path li { font-size: 12.5px; } }
+.v3 .rb-main .rb-tabs-path ol { margin-top: 16px; }
+.v3 .rb-main .rb-tabs-path ol { padding: 26px 0 0; margin-top: 12px; }
+.v3 .rb-main .rb-tabs-path ol::before { top: 6px; }
+.v3 .rb-main .rb-tabs-path li { align-content: start; }
+.v3 .rb-main .rb-tabs-path li::before { top: -26px; }
+@media (max-width: 599.98px) {
+  .v3 .rb-main .rb-tabs-path ol { grid-template-columns: 1fr; gap: 12px; padding: 0 0 0 26px; }
+  .v3 .rb-main .rb-tabs-path ol::before { left: 6px; right: auto; top: 8px; bottom: 12px; border-top: 0; border-left: 1.5px dashed rgb(29 29 29 / 0.25); }
+  .v3 .rb-main .rb-tabs-path li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+  .v3 .rb-main .rb-tabs-path li::before { left: -26px; top: 3px; }
+}
+
+/* ---------- Home 5 (walkthrough 11-23): each trade's own figure with what it handles; the words sit higher, the
+   index of four marks the trade on the line now ---------- */
+.v3 .rb-main .rb-for-stage {
+  align-content: start;
+  padding-top: clamp(96px, 15svh, 150px);
+}
+.rb-for-stand {
+  --sw: clamp(260px, 34vw, 460px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3%;
+}
+.rb-for-fig, .rb-for-prop { display: block; margin-bottom: -2px; }
+.rb-for-fig { width: min(66%, calc(clamp(130px, 17vw, 230px) * var(--ar))); }
+.rb-for-prop { width: min(30%, calc(clamp(60px, 7.5vw, 104px) * var(--ar))); }
+.v3 .rb-main .rb-for-links a { text-decoration: none; color: var(--rb-quiet); gap: 8px; transition: color 300ms ease; }
+.rb-for-links li a::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  box-sizing: border-box;
+  transition: background-color 300ms ease, border-color 300ms ease, transform 300ms var(--rb-ease);
+}
+:is(.rb-for-stage:not([data-step]), .rb-for-stage[data-step="0"]) .rb-for-links li[data-i="0"] a,
+.rb-for-stage[data-step="1"] .rb-for-links li[data-i="1"] a,
+.rb-for-stage[data-step="2"] .rb-for-links li[data-i="2"] a,
+.rb-for-stage[data-step="3"] .rb-for-links li[data-i="3"] a { color: var(--rb-ink); }
+:is(.rb-for-stage:not([data-step]), .rb-for-stage[data-step="0"]) .rb-for-links li[data-i="0"] a::before,
+.rb-for-stage[data-step="1"] .rb-for-links li[data-i="1"] a::before,
+.rb-for-stage[data-step="2"] .rb-for-links li[data-i="2"] a::before,
+.rb-for-stage[data-step="3"] .rb-for-links li[data-i="3"] a::before { background: var(--rb-red); border-color: var(--rb-red); transform: scale(1.25); }
+@media (hover: hover) and (pointer: fine) { .v3 .rb-main .rb-for-links a:hover { color: var(--rb-red); } }
+@media (max-width: 699.98px) {
+  .v3 .rb-main .rb-for-stage { padding-top: 84px; }
+  .rb-for-stand { --sw: 230px; }
+  .rb-for-fig { width: min(66%, calc(120px * var(--ar))); }
+  .rb-for-prop { width: min(30%, calc(56px * var(--ar))); }
+}
+/* stand sized from the window, words centred in the space above it */
+.rb-for-stage { --fh: clamp(140px, min(30svh, 22vw), 330px); }
+.v3 .rb-main .rb-for-stage {
+  align-content: center;
+  padding-top: 76px;
+  padding-bottom: calc(var(--fh) + clamp(52px, 8.4vw, 130px) + 8px);
+}
+.rb-for-stand { left: 0; width: 100%; --sw: 100%; }
+.rb-for-fig { width: calc(var(--fh) * var(--ar)); max-width: 60vw; }
+.rb-for-prop { width: calc(var(--fh) * 0.42 * var(--ar)); max-width: 24vw; }
+@media (max-width: 699.98px) {
+  .rb-for-stage { --fh: clamp(120px, 24svh, 170px); }
+  .v3 .rb-main .rb-for-stage { padding-top: 72px; padding-bottom: calc(var(--fh) + 64px); }
+  .rb-for-fig { width: calc(var(--fh) * var(--ar)); }
+  .rb-for-prop { width: calc(var(--fh) * 0.42 * var(--ar)); }
+}
+.rb-for-stage { --fh: clamp(140px, min(30svh, 30vw), 380px); }
+.rb-for-prop { width: calc(var(--fh) * 0.55 * var(--ar)); }
+@media (max-width: 699.98px) { .rb-for-stage { --fh: clamp(120px, 24svh, 170px); } }
+
+/* ---------- Home 6 (walkthrough 11-23): one flow of three stations on a stitched track ---------- */
+.rb-flow {
+  --fh: clamp(120px, 14vw, 180px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(20px, 3.4vw, 56px);
+  margin-top: clamp(40px, 5vw, 64px);
+  list-style: none;
+}
+.v3 .rb-main .rb-flow { padding-inline: var(--rb-gut); }
+/* the track the work travels along, at the stations' feet, with a chevron between each pair */
+.rb-flow::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--rb-gut) + 8%);
+  right: calc(var(--rb-gut) + 8%);
+  top: calc(var(--fh) + 8px);
+  border-top: 2px dashed rgb(29 29 29 / 0.24);
+}
+.rb-flow-step { position: relative; display: grid; grid-template-rows: auto auto 1fr; align-content: start; }
+.rb-flow-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: calc(clamp(20px, 3.4vw, 56px) / -2 - 7px);
+  top: calc(var(--fh) + 2px);
+  width: 12px;
+  height: 12px;
+  border-top: 2px solid rgb(29 29 29 / 0.4);
+  border-right: 2px solid rgb(29 29 29 / 0.4);
+  transform: rotate(45deg);
+}
+.rb-flow-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4%;
+  height: var(--fh);
+  margin-bottom: 18px;
+}
+/* each station is a felt platform in its step's colour */
+.rb-flow-stage::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -10px;
+  height: 20px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c) 22%, #f1f0eb);
+  box-shadow: inset 0 -3px 0 rgb(29 29 29 / 0.07);
+}
+.rb-flow-fig, .rb-flow-prop {
+  position: relative;
+  z-index: 1;
+  display: block;
+  transition: transform 720ms var(--rb-spring), opacity 400ms ease;
+  transition-delay: calc(var(--i) * 140ms + 100ms);
+}
+.rb-flow-fig { width: min(64%, calc((var(--fh) - 8px) * var(--ar))); }
+.rb-flow-prop { width: min(30%, calc(var(--fh) * 0.42 * var(--ar))); }
+html.u-on [data-u="drop"]:not(.in) :is(.rb-flow-fig, .rb-flow-prop) { opacity: 0; transform: translateY(-34%) rotate(-6deg); transition: none; }
+.v3 .rb-main .rb-flow-step .rb-h3 { margin: 14px 0 8px; }
+.v3 .rb-main .rb-flow-step .rb-h3::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 0.1em;
+}
+.rb-flow-step p { margin: 0; font-size: 15px; line-height: 1.55; color: rgb(29 29 29 / 0.74); max-width: 32ch; }
+@media (hover: hover) and (pointer: fine) {
+  .rb-flow-step:hover .rb-flow-fig { transform: translateY(-6px); transition: transform 260ms var(--rb-ease); }
+}
+.v3 .rb-main .rb-chg > .rb-wrap.rb-centre:last-child { margin-top: clamp(36px, 4.5vw, 56px); }
+@media (max-width: 799.98px) {
+  .rb-flow { --fh: 110px; grid-template-columns: 1fr; gap: 34px; max-width: 520px; margin-inline: auto; }
+  .rb-flow::before { display: none; }
+  .rb-flow-step:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -24px; transform: translateX(-50%) rotate(135deg); }
+  .rb-flow-stage { margin-bottom: 14px; }
+}
+.v3 .rb-main .rb-flow { padding-inline: 0; margin-inline: auto; width: min(1120px, calc(100% - 2 * var(--rb-gut))); max-width: none; }
+.rb-flow::before { left: 8%; right: 8%; }
+@media (max-width: 799.98px) { .v3 .rb-main .rb-flow { width: min(520px, calc(100% - 2 * var(--rb-gut))); } }
+
+/* ---------- Home 7 (walkthrough 11-23): each stage carried by its own figure on a tinted platform; a felt bar shows
+   how long it runs next to the others; what you receive is a stitched slip ---------- */
+.rb-stg { --fh: clamp(118px, 12vw, 160px); }
+.v3 .rb-main .rb-stg .rb-head { align-items: end; }
+.v3 .rb-stg-list::before { top: calc(var(--fh) + 18px); left: -1%; right: -1%; }
+.rb-stg-pc {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: var(--fh);
+  margin-bottom: 22px;
+}
+.rb-stg-pc .rb-mini { width: min(70%, calc((var(--fh) - 8px) * var(--ar))); position: relative; z-index: 1; }
+.rb-stg-pc .rb-mini-body img, .rb-stg-pc .rb-mini-body img { width: 100%; height: auto; }
+.rb-stg-pc::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -9px;
+  height: 18px;
+  border-radius: 9px;
+  background: #ecebe6;
+  box-shadow: inset 0 -3px 0 rgb(29 29 29 / 0.06);
+}
+.rb-stg-bar {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: rgb(29 29 29 / 0.07);
+  overflow: hidden;
+}
+.rb-stg-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  border-radius: 5px;
+  background: var(--rb-red);
+  transform-origin: 0 50%;
+  transition: transform 900ms var(--rb-ease);
+  transition-delay: calc(var(--i) * 160ms + 520ms);
+}
+.rb-stg-bar[data-open]::before {
+  background: repeating-linear-gradient(90deg, var(--rb-red) 0 14px, transparent 14px 22px);
+}
+html.u-on [data-u="track"]:not(.in) .rb-stg-bar::before { transform: scaleX(0); }
+.v3 .rb-main .rb-stg-list .rb-stg-out {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff;
+  outline: 1.5px dashed rgb(29 29 29 / 0.18);
+  outline-offset: -6px;
+  color: var(--rb-text, #3a3a3a);
+}
+.v3 .rb-main .rb-stg-list .rb-stg-out b { display: block; margin-bottom: 2px; }
+@media (max-width: 899.98px) {
+  .rb-stg { --fh: 104px; }
+  .rb-stg-pc { justify-content: flex-start; margin-bottom: 14px; }
+  .rb-stg-pc::before { left: 0; right: 40%; }
+  .rb-stg-pc .rb-mini { width: calc((var(--fh) - 8px) * var(--ar)); max-width: 55%; margin-left: 6%; }
+  .v3 .rb-main .rb-stg-list { gap: 40px; }
+}
+.rb-stg { --fh: clamp(130px, 15vw, 196px); }
+@media (max-width: 899.98px) { .rb-stg { --fh: 104px; } }
+/* the seam reads as a stitch, not a hairline (walkthrough 11-23) */
+.v3 .rb-main .rb-seam { border: 2px dashed rgb(28 30 38 / 0.26); }
+.v3 .rb-main > section:first-child > .rb-seam { border-top-color: transparent; }
+
+/* ---------- /applications 4 (walkthrough 11-23): the five labels as one staircase across the full width ---------- */
+.rb-ar-stairs {
+  --st: clamp(26px, 3vw, 40px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 clamp(12px, 1.6vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-items: end;
+}
+.rb-ar-stair { display: grid; grid-template-rows: auto auto auto 1fr; align-self: stretch; align-content: start; }
+.rb-ar-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(var(--st) * 5 + 150px);
+  margin-bottom: 18px;
+}
+.rb-ar-block {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(var(--st) * (var(--i) + 1));
+  border-radius: 14px 14px 6px 6px;
+  background: color-mix(in srgb, var(--lamp) 26%, #f3f2ee);
+  box-shadow: inset 0 -4px 0 rgb(29 29 29 / 0.07);
+  transform-origin: 50% 100%;
+  transition: transform 800ms var(--rb-spring);
+  transition-delay: calc(var(--i) * 110ms + 120ms);
+}
+.rb-ar-block::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgb(29 29 29 / 0.16);
+  border-radius: 9px 9px 3px 3px;
+}
+.rb-ar-block b { position: relative; z-index: 1; font: 800 clamp(18px, 2vw, 26px) / 1 var(--display); color: var(--rb-ink); }
+html.u-on .rb-ar-stairs[data-u]:not(.in) .rb-ar-block { transform: scaleY(0.2); transition: none; }
+.rb-ar-fig { position: relative; z-index: 1; display: block; width: min(86%, calc(130px * var(--ar))); margin: 0 auto -3px; }
+.rb-ar-stair .rb-status { margin-bottom: 8px; }
+.rb-ar-stair p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.v3 .rb-main .rb-ar-stair .rb-ar-not { margin-top: 8px; color: var(--rb-quiet); font-size: 13.5px; }
+@media (max-width: 899.98px) {
+  .rb-ar-stairs { grid-template-columns: 1fr; gap: 14px; }
+  .rb-ar-stair { grid-template-columns: 88px 1fr; grid-template-rows: auto auto auto; column-gap: 16px; }
+  .rb-ar-step { grid-row: 1 / span 3; height: auto; min-height: 64px; margin: 0; }
+  .rb-ar-block { height: calc(14px * (var(--i) + 2)); }
+  .rb-ar-fig { width: min(80%, calc(64px * var(--ar))); }
+}
+.rb-ar-stairs { --st: clamp(34px, 4.6vw, 62px); }
+.rb-ar-step { height: calc(var(--st) * 5 + 8px); }
+@media (max-width: 899.98px) {
+  .rb-ar-stairs { --st: 14px; }
+  .rb-ar-step { height: auto; justify-content: flex-start; }
+}
+
+/* /applications (walkthrough 11-23): the hero and the function index read as one, no unexplained gap */
+.v3 .rb-main > .rb-ah { padding-bottom: clamp(36px, 4vw, 52px); }
+.v3 .rb-main > .rb-ah + .rb-ai { padding-top: clamp(44px, 5vw, 64px); }
+/* /applications 2: each function row carries its own figure in the middle, stepping forward on hover */
+.v3 .rb-main .rb-ai-row { grid-template-columns: 72px minmax(0, 1fr) 120px minmax(140px, 220px) 20px; }
+.rb-ai-fig { display: block; justify-self: center; width: min(100%, calc(58px * var(--ar))); transition: transform 300ms var(--rb-ease); }
+@media (hover: hover) and (pointer: fine) { .rb-ai-row:hover .rb-ai-fig { transform: translateY(-5px) rotate(-3deg); } }
+@media (max-width: 759.98px) {
+  .v3 .rb-main .rb-ai-row { grid-template-columns: 44px minmax(0, 1fr) 64px 20px; }
+  .rb-ai-fig { grid-column: 3; grid-row: 1 / span 2; width: min(100%, calc(40px * var(--ar))); }
+  .v3 .rb-main .rb-ai-row svg { grid-column: 4; }
+}
+
+/* ---------- ScrollSteps (walkthrough 11-23): every multi-option section steps by scroll; each option has its own
+   entrance; tabs stay as a second way in. Phones and short windows: every option open and stacked ---------- */
+.rb-ss-tick { display: none; }
+.rb-ss-title { display: none; }
+@keyframes rb-ss-0 { from { opacity: 0; transform: translateY(56px); } }
+@keyframes rb-ss-1 { from { opacity: 0; transform: translateX(9%) rotate(1.4deg); } }
+@keyframes rb-ss-2 { from { clip-path: inset(0 100% 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 28px); } }
+@keyframes rb-ss-3 { from { opacity: 0; transform: scale(0.93); } }
+@media (min-width: 900px) and (min-height: 560px) {
+  .rb-ss { position: relative; height: calc(var(--n) * 62svh + 100svh); }
+  .rb-ss-stage { position: sticky; top: 0; height: 100svh; display: grid; align-content: center; padding-top: 56px; box-sizing: border-box; }
+  .rb-ss-panels { display: grid; }
+  .v3 .rb-main .rb-ss-panel { grid-area: 1 / 1; animation: rb-ss-0 720ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .v3 .rb-main .rb-ss-panel[data-on="false"] { display: none; }
+  .v3 .rb-main .rb-ss-panel[data-i="1"] { animation-name: rb-ss-1; }
+  .v3 .rb-main .rb-ss-panel[data-i="2"] { animation-name: rb-ss-2; animation-duration: 820ms; }
+  .v3 .rb-main .rb-ss-panel[data-i="3"] { animation-name: rb-ss-3; transform-origin: 50% 100%; }
+  /* the tabs show how far along the pin you are: the chosen one fills */
+  .v3 .rb-main .rb-ss-tabs button { transition: background-color 260ms ease, color 260ms ease, transform 160ms var(--rb-ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3 .rb-main .rb-ss-panel { animation: none !important; }
+}
+/* not pinned: no tabs, each option under its own title */
+@media not all and (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-ss-tabs { display: none; }
+  .rb-ss-panels { display: grid; gap: 18px; }
+  .rb-ss-title { display: block; margin: 0 0 4px; font: 700 20px/1.2 var(--display); color: var(--rb-ink); grid-column: 1 / -1; }
+}
+
+/* home: the three workflows */
+.v3 .rb-main .rb-tabs .rb-tabs-panel { margin: 28px 0 0; }
+@media (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-uses { padding-bottom: 0; }
+  .v3 .rb-main .rb-uses > .rb-wrap.rb-centre:last-child { padding-bottom: var(--rb-sec); }
+}
+/* /industries: names column beside the place */
+.v3 .rb-main .rb-sw { display: block; }
+@media (min-width: 900px) and (min-height: 560px) {
+  .rb-sw .rb-ss-stage { grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.6fr); gap: 40px 56px; align-items: center; }
+  .v3 .rb-main .rb-sw .rb-sw-panel { align-self: center; }
+  .v3 .rb-main .rb-if { padding-bottom: 0; }
+}
+@media not all and (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-sw .rb-sw-panel { grid-template-columns: 1fr; }
+}
+
+/* ---------- /applications 3 (walkthrough 11-23): the twelve as a compact grid that uses the full width; each
+   carries its function's figure beside its name, always shown; a stitch between rows; the figure hops on hover ---------- */
+.v3 .rb-main .rb-at-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(22px, 3vw, 44px); }
+.v3 .rb-main .rb-at-list li { border-top: 1.5px dashed rgb(29 29 29 / 0.14); }
+.v3 .rb-main .rb-at-list li:nth-child(-n + 3) { border-top: 0; }
+.v3 .rb-main .rb-tag-card {
+  position: relative;
+  grid-template-columns: 58px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  padding: 18px 0;
+}
+.v3 .rb-main .rb-tag-card > :not(.rb-tag-pc) { grid-column: 2; transform: none !important; }
+.v3 .rb-main .rb-tag-card strong { font-size: clamp(16px, 1.45vw, 19px); line-height: 1.2; }
+.v3 .rb-main .rb-tag-out { font-size: 14px; line-height: 1.45; }
+.v3 .rb-main .rb-tag-foot { font-size: 13px; }
+.v3 .rb-main .rb-tag-pc {
+  position: static;
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 58px;
+  opacity: 1;
+  transform: rotate(-4deg);
+  transition: transform 420ms var(--rb-spring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .v3 .rb-main .rb-tag-card:hover .rb-tag-pc { transform: translateY(-6px) rotate(4deg); }
+  .v3 .rb-main .rb-tag-card:hover strong { color: var(--c); }
+}
+@media (max-width: 1099.98px) { .v3 .rb-main .rb-at-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .v3 .rb-main .rb-at-list li:nth-child(3) { border-top: 1.5px dashed rgb(29 29 29 / 0.14); } }
+@media (max-width: 759.98px) { .v3 .rb-main .rb-at-list { grid-template-columns: 1fr; } .v3 .rb-main .rb-at-list li:nth-child(2) { border-top: 1.5px dashed rgb(29 29 29 / 0.14); } .v3 .rb-main .rb-tag-card { grid-template-columns: 46px minmax(0, 1fr); } .v3 .rb-main .rb-tag-pc { width: 46px; } }
+.v3 .rb-main .rb-ar-block .rb-num[data-none] { color: rgb(29 29 29 / 0.32); }
+
+/* /about founder (walkthrough 11-23): the portrait sits at the middle of the record beside it, no dead foot under it */
+@media (min-width: 900px) { .v3 .rb-main .rb-at-grid { align-items: center; } }
+
+/* ---------- Richness, every page (walkthrough 11-23 B: "too white, empty, plain, though clean") ----------
+   The panels become felt: a fine fibre in every paper panel, and every other panel cut from a pale tinted felt
+   (lilac, mint, sky, rose in turn) whose stitch is sewn in a deeper thread of the same colour. Pale tints only, no
+   glow, no haze: the fibre is a still, crisp grain. Inner cards and wells follow their panel's felt. */
+.v3 .rb-main > section {
+  --rb-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .11 0 0 0 0 .11 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23f)'/%3E%3C/svg%3E");
+  background-color: var(--rb-paper);
+  background-image: var(--rb-fibre);
+  background-size: 180px 180px;
+}
+.v3 .rb-main > section:nth-of-type(8n + 2) { --felt: #f0edfb; --thread: rgb(98 76 200 / 0.42); }
+.v3 .rb-main > section:nth-of-type(8n + 4) { --felt: #eaf5ef; --thread: rgb(19 128 90 / 0.4); }
+.v3 .rb-main > section:nth-of-type(8n + 6) { --felt: #ebf1fa; --thread: rgb(52 92 170 / 0.4); }
+.v3 .rb-main > section:nth-of-type(8n + 8) { --felt: #fbeef0; --thread: rgb(190 70 90 / 0.38); }
+.v3 .rb-main > section:is(:nth-of-type(2n)) {
+  --rb-paper: var(--felt);
+  --rb-card: color-mix(in oklab, var(--felt), #1d1d1d 4%);
+  --rb-mist: color-mix(in oklab, var(--felt), #1d1d1d 7%);
+}
+.v3 .rb-main > section:nth-of-type(2n) > .rb-seam { border-color: var(--thread); }
+.v3 .rb-main > section:nth-of-type(2n):first-child > .rb-seam { border-top-color: transparent; }
+
+/* ---------- The cloth button (Cloth.tsx, walkthrough 11-23 F1: the Lume hover, matched) ----------
+   Once the shared WebGL renderer takes a button, the pill, its label and its arrow are drawn on the canvas as
+   felt; the DOM label stays for reading and focus but is transparent. The canvas bleeds 24px so the cloth can
+   pull past the pill edge and cast its soft shadow. */
+.v3 .rb-btn[data-cloth] {
+  background: transparent !important;
+  color: transparent !important;
+  overflow: visible;
+  transition: none;
+}
+.v3 .rb-btn[data-cloth]::before,
+.v3 .rb-btn[data-cloth]::after {
+  content: none;
+}
+.v3 .rb-btn[data-cloth] svg {
+  opacity: 0;
+}
+.v3 .rb-btn[data-cloth] > .rb-cloth {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ---------- Home 5 stands, upgraded (11-23 walkthrough: "better, distribution-relevant characters"): each trade
+   brings its machine, its second hand and what it moves; sized from the stand height so all three sit on the hedge */
+.rb-for-stand { --sw: min(88vw, 780px); gap: 2.4%; }
+.rb-for-fig { width: min(46%, calc(var(--fh) * var(--ar))); }
+.rb-for-fig2 { display: block; margin-bottom: -2px; width: min(34%, calc(var(--fh) * 0.72 * var(--ar))); }
+.rb-for-prop { width: min(22%, calc(var(--fh) * 0.4 * var(--ar))); }
+@media (max-width: 699.98px) {
+  .rb-for-stand { --sw: 94vw; }
+  .rb-for-fig { width: min(46%, calc(var(--fh) * 0.8 * var(--ar))); }
+  .rb-for-fig2 { width: min(32%, calc(var(--fh) * 0.56 * var(--ar))); }
+  .rb-for-prop { width: min(20%, calc(var(--fh) * 0.32 * var(--ar))); }
+}
+
+/* ---------- ScrollSteps head + /industries four, upgraded (11-23 round 2 D/E): the heading is held in the pinned
+   frame, the chosen industry's stand stands large on a felt hedge, the names column and the facts share one
+   top line ---------- */
+.rb-ss-head { grid-column: 1 / -1; }
+.v3 .rb-main .rb-ss-head .rb-head { margin: 0 0 clamp(18px, 3.4svh, 40px); }
+@media (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-if { padding-top: 0; }
+  .v3 .rb-main .rb-if .rb-ss-head .rb-h2 { font-size: clamp(30px, 3.6vw, 52px); }
+  .rb-sw .rb-ss-stage[data-head] { grid-template-columns: minmax(190px, 0.5fr) minmax(0, 2fr); align-content: center; align-items: start; gap: 0 clamp(28px, 4vw, 56px); padding-top: 72px; }
+  .v3 .rb-main .rb-sw .rb-sw-tabs { align-self: start; padding-top: 8px; }
+  .v3 .rb-main .rb-sw .rb-sw-panel { align-self: start; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 clamp(24px, 3vw, 44px); align-items: end; padding: clamp(22px, 2.6vw, 34px) clamp(22px, 2.6vw, 36px) 0; overflow: hidden; background: color-mix(in oklab, var(--rb-paper), #fff 55%); }
+  .v3 .rb-main .rb-sw .rb-sw-copy { align-self: center; padding-bottom: clamp(20px, 2.6vw, 34px); }
+  .v3 .rb-main .rb-sw .rb-sw-copy dl { gap: 12px; margin-top: 16px; }
+  .v3 .rb-main .rb-sw .rb-sw-copy dd { font-size: 14.5px; line-height: 1.5; }
+  .v3 .rb-main .rb-sw .rb-sw-acts { margin-top: 20px; }
+}
+.rb-sw-art { position: relative; display: grid; align-items: end; }
+.v3 .rb-main .rb-sw-art .rb-felt-stand { position: relative; z-index: 1; width: min(100%, calc(min(42svh, 360px) * 1.25)); max-width: none; margin: 0 auto -7%; }
+.rb-sw-ground { display: block; width: 118%; max-width: none; height: clamp(48px, 7svh, 72px); margin: 0 -9%; object-fit: cover; object-position: 50% 0; border-radius: 14px 14px 0 0; }
+@media not all and (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-sw .rb-sw-panel { padding-bottom: 0; overflow: hidden; }
+  .v3 .rb-main .rb-sw-art { order: -1; margin: 0 -24px; }
+  .v3 .rb-main .rb-sw-art .rb-felt-stand { width: min(100%, 300px); margin-bottom: -5%; }
+  .rb-sw-ground { width: 100%; margin: 0; }
+  .v3 .rb-main .rb-sw .rb-sw-copy { padding-bottom: 8px; }
+}
+/* the stand's frame is cut to the cast (pieces stand on the bottom edge), so no empty sky above them */
+.v3 .rb-main .rb-sw-art .rb-felt-stand { aspect-ratio: 16 / 9; width: 100%; margin: 0 0 -3.5%; }
+.rb-sw-ground { height: clamp(60px, 9svh, 90px); object-position: 50% 22%; }
+@media not all and (min-width: 900px) and (min-height: 560px) {
+  .v3 .rb-main .rb-sw-art .rb-felt-stand { width: 100%; }
+}
+
+/* ---------- /industries hero, upgraded (11-23 F3: heroes better decorated and organised): the four places as four
+   felt plots, two by two, each its cast on its own hedge; the plots fill the right column to the headline's height
+   and sit level with it ---------- */
+.v3 .rb-main .rb-ih-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; }
+.v3 .rb-main .rb-ih-estate { grid-template-columns: 1fr 1fr; gap: clamp(10px, 1.4vw, 18px); }
+.v3 .rb-main .rb-ih-tile { position: relative; display: grid; align-items: end; overflow: hidden; border-radius: 22px; background: var(--c, #f0edfb); transform: none !important; padding-top: 8px; }
+.v3 .rb-main .rb-ih-tile:nth-child(1) { --c: #eaf1fb; }
+.v3 .rb-main .rb-ih-tile:nth-child(2) { --c: #fbefe6; }
+.v3 .rb-main .rb-ih-tile:nth-child(3) { --c: #e9f5ef; }
+.v3 .rb-main .rb-ih-tile:nth-child(4) { --c: #f1edfb; }
+.v3 .rb-main .rb-ih-tile .rb-felt-stand { aspect-ratio: 16 / 10; width: 100%; margin: 0 0 -6%; position: relative; z-index: 1; }
+.rb-ih-ground { display: block; width: 100%; height: clamp(26px, 3.2vw, 44px); object-fit: cover; object-position: 50% 22%; }
+@media (max-width: 899.98px) {
+  .v3 .rb-main .rb-ih-grid { grid-template-columns: 1fr; }
+  .v3 .rb-main .rb-ih-estate { max-width: none; margin: 8px 0 0; }
+}
+/* tall windows: the stand above its facts at the panel's full width, so the pinned frame is filled */
+@media (min-width: 900px) and (min-height: 560px) and (max-aspect-ratio: 9 / 10) {
+  .v3 .rb-main .rb-sw .rb-sw-panel { grid-template-columns: 1fr; padding-top: 0; }
+  .v3 .rb-main .rb-sw-art { margin: 0 calc(-1 * clamp(22px, 2.6vw, 36px)); }
+  .v3 .rb-main .rb-sw .rb-sw-copy { padding: 24px 0 32px; }
+}
+
+/* ---------- /industries 3, upgraded (11-23 round 2 E: "undesigned, needs decoration, compact, visuals"): six felt
+   tiles, three by two, each its trade's figure on a strip of hedge, the name, the context and the catalogue link;
+   no borders, a pale felt tint each ---------- */
+.rb-im-grid { list-style: none; margin: clamp(20px, 3vw, 36px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 20px); }
+.rb-im-tile { display: grid; grid-template-rows: auto auto 1fr auto auto; align-content: start; overflow: hidden; border-radius: 22px; background: var(--c); padding: 0 clamp(16px, 1.8vw, 24px) clamp(16px, 1.8vw, 22px); }
+.rb-im-tile:nth-child(6n + 1) { --c: #eef1fb; }
+.rb-im-tile:nth-child(6n + 2) { --c: #fbf0ea; }
+.rb-im-tile:nth-child(6n + 3) { --c: #fbf6e4; }
+.rb-im-tile:nth-child(6n + 4) { --c: #fdf3e2; }
+.rb-im-tile:nth-child(6n + 5) { --c: #eaf2fb; }
+.rb-im-tile:nth-child(6n + 6) { --c: #e9f6f0; }
+.rb-im-stage { display: grid; justify-items: center; align-items: end; margin: 0 calc(-1 * clamp(16px, 1.8vw, 24px)) 14px; padding-top: 14px; }
+.rb-im-fig { display: block; position: relative; z-index: 1; width: min(62%, calc(clamp(92px, 11vw, 140px) * var(--ar))); margin-bottom: -10px; }
+.rb-im-ground { display: block; width: 100%; height: 30px; object-fit: cover; object-position: 50% 22%; }
+.v3 .rb-main .rb-im-tile .rb-h3 { font-size: clamp(17px, 1.5vw, 20px); line-height: 1.2; }
+.v3 .rb-main .rb-im-ctx { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--rb-text); }
+.v3 .rb-main .rb-im-focus { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--rb-quiet); }
+.rb-im-focus span { color: var(--rb-ink); font-weight: 600; }
+.v3 .rb-main .rb-im-tile .rb-im-link { margin-top: 14px; justify-self: start; }
+@media (hover: hover) and (pointer: fine) {
+  .rb-im-tile .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-im-tile:hover .rb-mini { transform: translateY(-6px) rotate(-2deg); }
+}
+@media (max-width: 899.98px) { .rb-im-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 559.98px) { .rb-im-grid { grid-template-columns: 1fr; } .rb-im-stage { justify-items: start; padding-left: 16px; } }
+.rb-im-stage { --sh: clamp(96px, 10.5vw, 136px); grid-template-rows: var(--sh) auto; }
+.rb-im-fig { align-self: end; width: min(78%, calc(var(--sh) * 0.86 * var(--ar))); }
+.rb-im-ground { height: 26px; object-position: 50% 30%; }
+.rb-im-ground { height: 40px; object-position: 50% 26%; }
+
+/* ---------- /how-it-works hero, upgraded (11-23 F3): each stage's cast stands large on its own stretch of the time
+   bar, cut to the cast so it fills the space between the words and the bar; the bar is the ground they stand on */
+@media (min-width: 900px) {
+  .v3 .rb-main .rb-hh-bar { margin-top: clamp(20px, 3.4vw, 44px) !important; gap: 10px; }
+  .v3 .rb-main .rb-hh-art { width: min(100%, 340px); margin: 0 auto -10px; position: relative; z-index: 1; }
+  .v3 .rb-main .rb-hh-bar li:first-child .rb-hh-art { margin-left: 0; }
+  .v3 .rb-main .rb-hh-art .rb-felt { aspect-ratio: 16 / 10; }
+  .v3 .rb-main .rb-hh-seg { height: 60px; border-radius: 16px; }
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-main .rb-hh-art .rb-felt { aspect-ratio: 16 / 11; }
+}
+@media (min-width: 900px) {
+  .v3 .rb-main .rb-hh-bar { --ah: clamp(130px, min(21vw, 26svh), 230px); align-items: stretch; }
+  .v3 .rb-main .rb-hh-bar li { display: grid; grid-template-rows: var(--ah) auto auto auto; }
+  .v3 .rb-main .rb-hh-art { align-self: end; width: min(100%, calc(var(--ah) * 1.6)); }
+}
+
+/* how hero: the two text blocks share one top line */
+@media (min-width: 900px) { .v3 .rb-main .rb-hh-top { align-items: start; } .v3 .rb-main .rb-hh-top > div:last-child { padding-top: 0.6em; } }
+
+/* ---------- /how-it-works 2, upgraded (11-23 F4: "better organised, decorated with visuals"): each stage led by the
+   figure that carries it, standing over its name; rows tighter ---------- */
+.rb-hs-fig { display: block; width: min(150px, calc(clamp(76px, 8vw, 104px) * var(--ar))); margin: 0 0 10px -4px; }
+.v3 .rb-main .rb-hs-row { padding: clamp(22px, 2.6vw, 34px) 0; }
+@media (max-width: 899.98px) { .rb-hs-fig { width: min(130px, calc(70px * var(--ar))); } }
+
+/* ---------- /how-it-works 3, upgraded (11-23 F5: "decorate and organise so users understand"): the six conditions
+   as felt tiles two by two, each with the figure who answers for it; a ticked tile turns green and its figure
+   hops ---------- */
+@media (min-width: 760px) {
+  .v3 .rb-main .rb-hr-list ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+.v3 .rb-main .rb-hr-list li { border: 0 !important; }
+.v3 .rb-main .rb-hr-list button { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 12px; height: 100%; padding: 16px 16px 16px 18px; border-radius: 20px; background: color-mix(in oklab, var(--rb-paper), #fff 60%); align-content: start; transition: background-color 260ms ease; }
+.v3 .rb-main .rb-hr-list button[data-on] { background: #e2f4ea; }
+.v3 .rb-main .rb-hr-label { font-size: 16.5px; }
+.v3 .rb-main .rb-hr-text { font-size: 14px; grid-column: 2; }
+.rb-hr-fig { grid-column: 3; grid-row: 1 / span 2; align-self: start; display: block; width: min(80px, calc(54px * var(--ar))); transition: transform 420ms var(--rb-spring); }
+.rb-hr-list button[data-on] .rb-hr-fig { transform: translateY(-6px) rotate(-4deg); }
+@media (min-width: 900px) { .v3 .rb-main .rb-hr-grid { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); gap: 32px 48px; } }
+.v3 .rb-main .rb-hr-list button { grid-template-columns: 26px minmax(0, 1fr) auto; }
+.v3 .rb-main .rb-hr-text { grid-column: 2 / span 2; }
+.rb-hr-fig { grid-row: 1; width: min(64px, calc(44px * var(--ar))); margin-top: -4px; }
+
+/* ---------- /applications hero (round 2): the catalogue's keepers stand beside the 88 on a hedge ---------- */
+.rb-ah-top { display: flex; align-items: flex-end; gap: clamp(14px, 2vw, 28px); }
+.rb-ah-crew { --h: clamp(88px, 10.4vw, 150px); position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; min-width: 0; padding-bottom: 14px; }
+.rb-ah-crew-pc { position: relative; z-index: 1; display: block; width: calc(var(--h) * var(--ar)); max-width: 36%; margin: 0 -4px; }
+.rb-ah-crew-pc:nth-child(2) { --h: clamp(100px, 12vw, 172px); z-index: 2; }
+.rb-ah-crew-pc .rb-mini { display: block; width: 100%; }
+.rb-ah-crew-ground { position: absolute; left: -6%; right: -6%; bottom: 0; width: 112%; height: 34px; object-fit: cover; object-position: 50% 26%; border-radius: 12px; }
+html.u-on .rb-ah-crew:not(.in) { opacity: 1; transform: none; }
+.rb-ah-crew-pc { transition: translate 900ms var(--rb-spring), opacity 300ms ease; transition-delay: calc(var(--i) * 110ms + 200ms); }
+html.u-on .rb-ah-crew:not(.in) .rb-ah-crew-pc { opacity: 0; translate: 0 -40px; }
+
+/* ---------- /applications index (round 2): the ten functions as tinted tiles, two columns, half the height ---------- */
+@media (min-width: 760px) {
+  .v3 .rb-main .rb-ai-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .v3 .rb-main .rb-ai-tiles > li { border: 0; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row {
+    grid-template-columns: 46px minmax(0, 1fr) clamp(64px, 8vw, 92px) 18px;
+    grid-template-rows: auto auto;
+    gap: 4px 14px;
+    height: 100%;
+    padding: 14px 16px 14px 18px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--c) 9%, #fbfaf7);
+    transition: background 260ms ease, transform 300ms var(--rb-ease);
+  }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-letter { grid-row: 1 / span 2; font-size: 40px; color: var(--c); }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-name { grid-column: 2; grid-row: 1; align-self: end; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-name strong { font-size: clamp(16px, 1.4vw, 19px); }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-name span { font-size: 13px; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-count { grid-column: 2; grid-row: 2; align-self: start; margin-top: 6px; grid-template-columns: minmax(40px, 140px) auto; align-items: center; gap: 10px; font-size: 13px; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-fig { grid-column: 3; grid-row: 1 / span 2; align-self: end; width: min(100%, calc(76px * var(--ar))); }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row svg { grid-column: 4; grid-row: 1; align-self: start; }
+}
+@media (min-width: 760px) and (hover: hover) and (pointer: fine) {
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row:hover { background: color-mix(in srgb, var(--c) 16%, #fbfaf7); }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row:hover .rb-ai-letter { transform: none; }
+}
+@media (max-width: 759.98px) {
+  .v3 .rb-main .rb-ai-tiles { display: grid; gap: 8px; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row { padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--c) 9%, #fbfaf7); }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-letter { color: var(--c); }
+}
+/* /applications twelve (round 2): each figure larger, standing on the row's own pale card */
+@media (min-width: 760px) {
+  .v3 .rb-main .rb-tag-card { grid-template-columns: 72px minmax(0, 1fr); padding: 16px 16px 16px 12px; border-radius: 18px; transition: background 240ms ease; }
+  .v3 .rb-main .rb-tag-pc { width: 68px; }
+}
+@media (min-width: 760px) and (hover: hover) and (pointer: fine) {
+  .v3 .rb-main .rb-tag-card:hover { background: color-mix(in srgb, var(--c) 9%, transparent); }
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-main .rb-ah-grid { grid-template-columns: minmax(0, 1fr); }
+  .rb-ah-crew { --h: clamp(64px, 18vw, 96px); }
+  .rb-ah-crew-pc:nth-child(2) { --h: clamp(74px, 21vw, 110px); }
+  .rb-ah-crew-ground { left: 0; right: 0; width: 100%; }
+}
+@media (max-width: 759.98px) {
+  .v3 .rb-main .rb-ai-tiles .rb-ai-row { grid-template-columns: 28px minmax(0, 1fr) 56px 16px; gap: 4px 10px; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-letter { font-size: 28px; }
+  .v3 .rb-main .rb-ai-tiles .rb-ai-fig { width: min(100%, calc(46px * var(--ar))); }
+}
+
+/* ---------- /about four rules (round 2): four felt tiles, the figure who keeps each rule on its hedge ---------- */
+.v3 .rb-main .rb-ab-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.2vw, 16px); }
+.v3 .rb-main .rb-ab-tiles > li { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; gap: 0; padding: 0 clamp(16px, 1.6vw, 22px) clamp(18px, 2vw, 24px); overflow: hidden; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--c) 10%, #fbfaf7); }
+.rb-ab-stage { --sh: clamp(110px, 12vw, 160px); display: grid; grid-template-rows: var(--sh) auto; justify-items: center; margin: 0 calc(-1 * clamp(16px, 1.6vw, 22px)) 16px; padding-top: 16px; }
+.rb-ab-fig { display: block; position: relative; z-index: 1; align-self: end; width: min(70%, calc(var(--sh) * 0.86 * var(--ar))); margin-bottom: -10px; }
+.rb-ab-ground { display: block; width: 100%; height: 40px; object-fit: cover; object-position: 50% 26%; }
+.v3 .rb-main .rb-ab-tiles .rb-ab-t { font-size: clamp(19px, 1.9vw, 25px); line-height: 1.15; }
+.v3 .rb-main .rb-ab-tiles .rb-ab-l { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+@media (hover: hover) and (pointer: fine) {
+  .rb-ab-tiles .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-ab-tiles > li:hover .rb-mini { transform: translateY(-6px) rotate(-2deg); }
+}
+@media (max-width: 999.98px) { .v3 .rb-main .rb-ab-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 559.98px) { .v3 .rb-main .rb-ab-tiles { grid-template-columns: 1fr; } .rb-ab-stage { --sh: 104px; } }
+
+/* ---------- /foundation components (round 2): each component a tinted card led by the figure who answers for it ---------- */
+.v3 .rb-main .rb-fc-table { display: grid; gap: 10px; }
+.v3 .rb-main .rb-fc-tr:not(.rb-fc-th) { align-items: center; padding: 14px 22px 14px 14px; border-radius: 20px; background: color-mix(in srgb, var(--fc) 9%, #fbfaf7); }
+.v3 .rb-main .rb-fc-tr:nth-child(6n + 2) { --fc: #3f5bd6; }
+.v3 .rb-main .rb-fc-tr:nth-child(6n + 3) { --fc: #e0a91f; }
+.v3 .rb-main .rb-fc-tr:nth-child(6n + 4) { --fc: #8b5cf6; }
+.v3 .rb-main .rb-fc-tr:nth-child(6n + 5) { --fc: #e4572e; }
+.v3 .rb-main .rb-fc-tr:nth-child(6n + 6) { --fc: #1f9d6b; }
+.v3 .rb-main .rb-fc-th { padding: 0 22px 0 14px; }
+.v3 .rb-main .rb-fc-th > :first-child { padding-left: 0; }
+.rb-fc-fig { display: block; flex: none; width: min(84px, calc(64px * var(--ar))); }
+@media (hover: hover) and (pointer: fine) {
+  .rb-fc-fig .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-fc-tr:hover .rb-fc-fig .rb-mini { transform: translateY(-5px) rotate(-3deg); }
+}
+@media (max-width: 899.98px) {
+  .v3 .rb-main .rb-fc-tr:not(.rb-fc-th) { padding: 14px 16px; }
+  .rb-fc-fig { width: min(64px, calc(50px * var(--ar))); }
+}
+
+/* /foundation records: each group headed by its own figure on a pale tinted cap */
+.rb-fr-top { display: flex; align-items: flex-end; gap: 12px; padding: 12px 14px 0; border-radius: 18px 18px 0 0; background: color-mix(in srgb, var(--c) 10%, #fbfaf7); border-bottom: 2px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.rb-fr-fig { display: block; flex: none; width: min(80px, calc(62px * var(--ar))); margin-bottom: -4px; }
+.v3 .rb-main .rb-fr-top .rb-fr-h { padding-bottom: 14px; }
+
+/* ---------- /systems-security (round 2) ---------- */
+/* the five source labels: each label's figure stands on its own segment of the bar */
+.rb-sr-fig { display: block; width: min(72%, calc(clamp(70px, 8vw, 104px) * var(--ar))); margin: 0 auto -4px; position: relative; z-index: 1; }
+.rb-sr-bar li:not([data-now]) .rb-sr-fig { filter: saturate(0.55); opacity: 0.85; }
+@media (min-width: 900px) { .rb-sr-bar li { display: grid; grid-template-rows: auto auto auto 1fr; align-content: end; } }
+@media (max-width: 899.98px) {
+  .rb-sr-bar li { grid-template-columns: 56px 12px 1fr !important; }
+  .rb-sr-fig { grid-row: 1 / span 2; width: min(56px, calc(46px * var(--ar))); margin: 0; align-self: start; }
+  .rb-sr-bar li > :is(.rb-sr-k, .rb-sr-t) { grid-column: 3; }
+  .rb-sr-seg { grid-column: 2; }
+}
+/* the six controls as tinted cards, each with the figure who answers for it */
+.v3 .rb-main .rb-sc-sheet { gap: 12px; }
+.v3 .rb-main .rb-sc-sheet li { position: relative; grid-template-columns: 28px minmax(0, 1fr) clamp(56px, 6vw, 76px); padding: 18px 16px 18px 18px; border-radius: 20px; background: color-mix(in srgb, var(--sc) 10%, #fbfaf7); }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 1) { --sc: #3f5bd6; }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 2) { --sc: #e4572e; }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 3) { --sc: #1f9d6b; }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 4) { --sc: #e0a91f; }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 5) { --sc: #8b5cf6; }
+.v3 .rb-main .rb-sc-sheet li:nth-child(6n + 6) { --sc: #d9467a; }
+.v3 .rb-main .rb-sc-sheet li > :is(.rb-sc-k, .rb-sc-t) { grid-column: 2; }
+.rb-sc-fig { grid-column: 3; grid-row: 1 / span 2; align-self: end; width: min(100%, calc(64px * var(--ar))); }
+@media (hover: hover) and (pointer: fine) {
+  .rb-sc-fig .rb-mini, .rb-sr-fig .rb-mini, .rb-sb-fig .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-sc-sheet li:hover .rb-sc-fig .rb-mini, .rb-sr-bar li:hover .rb-sr-fig .rb-mini, .rb-sb-side:hover .rb-sb-fig .rb-mini { transform: translateY(-6px) rotate(-2deg); }
+}
+@media (min-width: 900px) and (max-width: 1099.98px) { .v3 .rb-main .rb-sc-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* not published: the two sides as felt cards, each with its people on a hedge; the loose vault goes */
+.v3 .rb-main .rb-sb-seal { display: none; }
+.v3 .rb-main .rb-sb-split { gap: clamp(12px, 1.6vw, 20px); margin-top: clamp(28px, 3.4vw, 44px); }
+.v3 .rb-main .rb-sb-split::after { display: none; }
+.v3 .rb-main .rb-sb-side { overflow: hidden; padding: 0 clamp(18px, 2.4vw, 32px) clamp(20px, 2.4vw, 30px); border-radius: 24px; background: color-mix(in srgb, var(--sb) 9%, #fbfaf7); }
+.v3 .rb-main .rb-sb-side:nth-child(1) { --sb: #1f9d6b; }
+.v3 .rb-main .rb-sb-side:nth-child(2) { --sb: #3f5bd6; }
+.rb-sb-cast { display: flex; justify-content: center; align-items: flex-end; gap: 8px; height: clamp(130px, 14vw, 180px); margin: 0 calc(-1 * clamp(18px, 2.4vw, 32px)) 18px; padding-bottom: 30px; position: relative; }
+.rb-sb-fig { position: relative; z-index: 1; display: block; width: calc(clamp(84px, 10vw, 132px) * var(--ar)); max-width: 42%; }
+.rb-sb-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 40px; object-fit: cover; object-position: 50% 26%; }
+
+/* ---------- industry pages (round 2): each team a tinted card with its own trade figure; each function group led by its figure ---------- */
+.v3 .rb-main .rb-ip-segs { gap: 12px; }
+.v3 .rb-main .rb-ip-segs li { grid-template-columns: minmax(0, 1fr) clamp(70px, 8vw, 104px); gap: 4px 16px; align-items: end; padding: 18px 18px 16px 22px; border-radius: 22px; background: color-mix(in srgb, var(--sg) 10%, #fbfaf7); }
+.v3 .rb-main .rb-ip-segs li:nth-child(4n + 1) { --sg: #e4572e; }
+.v3 .rb-main .rb-ip-segs li:nth-child(4n + 2) { --sg: #3f5bd6; }
+.v3 .rb-main .rb-ip-segs li:nth-child(4n + 3) { --sg: #1f9d6b; }
+.v3 .rb-main .rb-ip-segs li:nth-child(4n + 4) { --sg: #8b5cf6; }
+.v3 .rb-main .rb-ip-segs li > :is(h3, p) { grid-column: 1; }
+.rb-ip-seg-fig { grid-column: 2; grid-row: 1 / span 2; display: block; justify-self: center; width: min(100%, calc(clamp(70px, 8vw, 100px) * var(--ar))); }
+@media (hover: hover) and (pointer: fine) {
+  .rb-ip-seg-fig .rb-mini, .rb-ip-fn-fig .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-ip-segs li:hover .rb-ip-seg-fig .rb-mini, .rb-ip-fn:hover .rb-ip-fn-fig .rb-mini { transform: translateY(-6px) rotate(-2deg); }
+}
+.v3 .rb-main .rb-ip-fn-h { align-items: flex-end; }
+.rb-ip-fn-fig { display: block; margin-left: auto; width: min(64px, calc(50px * var(--ar))); }
+.v3 .rb-main .rb-ip-fn { padding: 14px 18px 8px; border-radius: 20px; background: color-mix(in srgb, var(--f) 8%, #fbfaf7); }
+
+/* ---------- record page (round 2): each step of the work ends on the figure who does it, all on one baseline ---------- */
+.v3 .rb-main .rb-rec-steps li { grid-template-rows: auto auto 1fr auto; }
+.rb-rec-sfig { display: block; align-self: end; width: min(78%, calc(clamp(64px, 7vw, 92px) * var(--ar))); margin-top: 14px; }
+@media (hover: hover) and (pointer: fine) {
+  .rb-rec-sfig .rb-mini { transition: transform 420ms var(--rb-spring); }
+  .rb-rec-steps li:hover .rb-rec-sfig .rb-mini { transform: translateY(-6px) rotate(-2deg); }
+}
+@media (max-width: 899.98px) { .rb-rec-sfig { width: min(40%, calc(60px * var(--ar))); } }

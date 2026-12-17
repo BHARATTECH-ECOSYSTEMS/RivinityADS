@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1000" viewBox="0 0 1480 1000" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title description">
+  <title id="title">Live Delivery sample screen</title>
+  <desc id="description">Sample impressions and eCPM data for North America with a blended eCPM of 84 rupees and 20 paise.</desc>
+  <rect width="1480" height="1000" fill="none"/>
+  <rect width="1480" height="1000" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-opacity=".15" stroke-width="1"/>
+  <text x="88" y="112" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="700" fill="#000000">Live delivery</text>
+  <line x1="88" y1="150" x2="1392" y2="150" stroke="#000000" stroke-opacity=".12" stroke-width="2"/>
+  <text x="88" y="220" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#000000" opacity=".6">REGIONAL DELIVERY · NORTH AMERICA</text>
+  <circle cx="102" cy="276" r="7" fill="#000000"/>
+  <text x="122" y="284" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#000000">Impressions</text>
+  <circle cx="304" cy="276" r="7" fill="#16A34A"/>
+  <text x="324" y="284" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#000000">eCPM</text>
+  <g stroke="#000000" stroke-opacity=".16" stroke-width="2" stroke-dasharray="4 10">
+    <line x1="112" y1="362" x2="1370" y2="362"/>
+    <line x1="112" y1="466" x2="1370" y2="466"/>
+    <line x1="112" y1="570" x2="1370" y2="570"/>
+    <line x1="112" y1="674" x2="1370" y2="674"/>
+  </g>
+  <path d="M112 748 L321.67 677.82 L531.33 707.06 L741 531.18 L950.67 466.64 L1160.33 513.46 L1370 362" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M112 748 L321.67 633.63 L531.33 662.22 L741 555.04 L950.67 583.63 L1160.33 404.67 L1370 362" fill="none" stroke="#16A34A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#000000" font-family="Arial, Helvetica, sans-serif" font-size="26" text-anchor="middle">
+    <text x="112" y="786">00</text><text x="426" y="786">06</text><text x="740" y="786">12</text><text x="1055" y="786">18</text><text x="1370" y="786">24</text>
+  </g>
+  <line x1="88" y1="828" x2="1392" y2="828" stroke="#000000" stroke-opacity=".12" stroke-width="2"/>
+  <text x="88" y="914" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="700" fill="#000000">Blended eCPM ₹84.20</text>
+  <text x="1392" y="914" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#000000">Next payout: in 6 days</text>
+</svg>

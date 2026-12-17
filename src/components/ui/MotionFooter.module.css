@@ -1,0 +1,49 @@
+.revealWindow {
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.footer {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: #FFFFFF;
+  overflow-x: clip;
+}
+
+.marqueeWindow {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: max(7rem, calc(4rem + 2vw));
+  align-items: center;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.marqueeBand {
+  border-top: 2px solid var(--ra-green);
+  border-bottom: 1px solid color-mix(in srgb, black 12%, transparent);
+}
+
+.marquee {
+  animation: motion-footer-marquee 40s linear infinite;
+}
+
+@keyframes motion-footer-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    animation: none;
+  }
+}
