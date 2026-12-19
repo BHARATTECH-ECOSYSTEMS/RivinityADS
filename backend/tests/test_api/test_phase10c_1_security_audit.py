@@ -378,3 +378,101 @@ async def test_content_security_policy_and_security_headers(client: AsyncClient,
     assert "frame-ancestors 'none';" in csp
     assert res.headers["X-Frame-Options"] == "DENY"
     assert res.headers["X-Content-Type-Options"] == "nosniff"
+
+
+# ---------------------------------------------------------------------------
+# 5. Adversarial URL Validation & Canonicalization Matrix (Prompt 3)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "evil_url",
+    [
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "  javascript:alert(1)",
+        "java\tscript:alert(1)",
+        "java\nscript:alert(1)",
+        "vbscript:msgbox(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "https://trusted.com@evil.com",
+        "https://evil.com\\@trusted.com",
+        "https://evil.com\\\\@trusted.com",
+        "//evil.com",
+        "///evil.com",
+        "/\\evil.com",
+        "https://example.com\r\nSet-Cookie: a=b",
+        "https://example.com/\tpath",
+        "https://",
+        "https://[::1",
+    ],
+)
+async def test_website_url_validators_reject_adversarial_urls(evil_url: str):
+    """validate_safe_url and safe_url must fail closed on scheme obfuscation, authority confusion, protocol-relative, and control chars."""
+    from liteads.ad_server.services.website_renderer import safe_url
+    from liteads.schemas.website import validate_safe_url
+
+    with pytest.raises(ValueError):
+        validate_safe_url(evil_url, "test_url")
+
+    assert safe_url(evil_url) == "#"
+
+
+async def test_website_url_validators_allow_valid_case_and_relative_paths():
+    """Valid http(s) (case-insensitive scheme), mailto, tel, fragment anchors, @ in path/query, and single-slash relative paths remain accepted."""
+    from liteads.ad_server.services.website_renderer import safe_url
+    from liteads.schemas.website import validate_safe_url
+
+    for valid_url in (
+        "#",
+        "#pricing",
+        "#contact-us",
+        "/about",
+        "/about#team",
+        "/pricing?plan=pro",
+        "/",
+        "https://example.com/page?q=1",
+        "HTTP://example.com/ok",
+        "HTTPS://Example.COM/Path",
+        "mailto:info@example.com",
+        "mailto:support@example.com",
+        "tel:+911234567890",
+        "tel:+91-9876543210",
+        "https://example.com/@author",
+        "https://example.com/profile?email=a@b.com",
+    ):
+        assert validate_safe_url(valid_url, "test_url") == valid_url
+        assert safe_url(valid_url) == valid_url
+
+
+async def test_management_https_url_validator_allows_benign_at_in_path_and_query():
+    """_validate_https_url must accept legitimate @ in path or query while rejecting userinfo in authority."""
+    from liteads.schemas.management import _validate_https_url
+
+    for valid_https_url in (
+        "https://example.com/@brand",
+        "https://example.com/landing?ref=a@b.com",
+    ):
+        assert _validate_https_url(valid_https_url) == valid_https_url
+
+
+@pytest.mark.parametrize(
+    "evil_https_url",
+    [
+        "javascript:alert(1)",
+        "http://example.com/creative",
+        "https://trusted.com@evil.com/ad",
+        "https://evil.com\\@trusted.com/ad",
+        "https://example.com\r\nSet-Cookie: a=b",
+        "https://example.com/\tpath",
+        "https://",
+        "https://[::1",
+        "//evil.com/ad",
+    ],
+)
+async def test_management_https_url_validator_rejects_authority_and_control_char_confusion(evil_https_url: str):
+    """_validate_https_url must reject embedded userinfo, backslashes, control chars, and malformed hosts."""
+    from liteads.schemas.management import _validate_https_url
+
+    with pytest.raises(ValueError):
+        _validate_https_url(evil_https_url)
+

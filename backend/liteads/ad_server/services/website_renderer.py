@@ -21,6 +21,7 @@ from liteads.schemas.website import (
     PageBlocksPayload,
     ThemeConfig,
     validate_and_sanitize_open_design_html,
+    validate_safe_url,
 )
 
 logger = get_logger(__name__)
@@ -38,21 +39,17 @@ MAX_OUTPUT_HTML_BYTES = 1024 * 1024
 def safe_url(url: str | None) -> str:
     """
     Ensure URL is safe for HTML attributes (href, src).
-    
-    Permits only http://, https://, mailto:, tel:, and relative / URLs.
-    Rejects javascript:, data:, vbscript:, and control characters.
+
+    Permits only http://, https://, mailto:, tel:, and single-slash relative / URLs.
+    Rejects javascript:, data:, vbscript:, blob:, protocol-relative //, userinfo, and control characters.
     """
-    if not url:
+    if not url or not isinstance(url, str):
         return "#"
-    clean = str(url).strip()
-    if any(c in clean for c in ("\r", "\n", "\t", "<", ">", '"', "'", "\0")):
+    try:
+        validated = validate_safe_url(url, "rendered url")
+        return validated if validated else "#"
+    except ValueError:
         return "#"
-    clean_lower = clean.lower()
-    if clean_lower.startswith(("javascript:", "data:", "vbscript:", "blob:")):
-        return "#"
-    if clean.startswith(("/", "http://", "https://", "mailto:", "tel:")):
-        return clean
-    return "#"
 
 
 def safe_theme_config(raw_theme: dict[str, Any] | None) -> dict[str, str]:
